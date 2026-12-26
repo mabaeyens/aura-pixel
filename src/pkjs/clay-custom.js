@@ -115,7 +115,7 @@ module.exports = function clayCustom() {
   // Function for function after aura-pixel.c, at rest and through a burst.
   var FONT = {"A":[14,17,17,31,17,17,17],"B":[30,17,17,30,17,17,30],"C":[14,17,16,16,16,17,14],"D":[30,17,17,17,17,17,30],"E":[31,16,16,30,16,16,31],"F":[31,16,16,30,16,16,16],"G":[14,17,16,23,17,17,15],"H":[17,17,17,31,17,17,17],"I":[14,4,4,4,4,4,14],"J":[7,2,2,2,2,18,12],"K":[17,18,20,24,20,18,17],"L":[16,16,16,16,16,16,31],"M":[17,27,21,21,17,17,17],"N":[17,25,21,19,17,17,17],"O":[14,17,17,17,17,17,14],"P":[30,17,17,30,16,16,16],"Q":[14,17,17,17,21,18,13],"R":[30,17,17,30,20,18,17],"S":[15,16,16,14,1,1,30],"T":[31,4,4,4,4,4,4],"U":[17,17,17,17,17,17,14],"V":[17,17,17,17,17,10,4],"W":[17,17,17,21,21,21,10],"X":[17,17,10,4,10,17,17],"Y":[17,17,10,4,4,4,4],"Z":[31,1,2,4,8,16,31],"0":[14,17,19,21,25,17,14],"1":[4,12,4,4,4,4,14],"2":[14,17,1,6,8,16,31],"3":[30,1,1,14,1,1,30],"4":[2,6,10,18,31,2,2],"5":[31,16,30,1,1,17,14],"6":[6,8,16,30,17,17,14],"7":[31,1,2,4,8,8,8],"8":[14,17,17,14,17,17,14],"9":[14,17,17,15,1,2,12]," ":[0,0,0,0,0,0,0],":":[0,4,4,0,4,4,0],"%":[25,26,2,4,8,11,19],"+":[0,4,4,31,4,4,0],"-":[0,0,0,31,0,0,0],".":[0,0,0,0,0,12,12],"/":[1,2,2,4,8,8,16],"\u00b0":[12,18,18,12,0,0,0]};
   var DIGITS = [[62,127,99,99,99,99,99,99,99,127,62],[12,28,60,12,12,12,12,12,12,63,63],[62,127,99,3,7,14,28,56,112,127,127],[126,127,3,3,62,62,3,3,3,127,126],[6,14,30,54,102,102,127,127,6,6,6],[127,127,96,96,126,127,3,3,99,127,62],[62,127,96,96,126,127,99,99,99,127,62],[127,127,3,7,6,14,12,28,24,24,24],[62,127,99,99,62,62,99,99,99,127,62],[62,127,99,99,99,127,63,3,3,127,62]];
-  var ICONS = [[[64,1028,224,496,3574,496,224,1028,64],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[8,34,28,29,0,0,0,0,0],[0,0,0,448,992,2040,4092,4092,2040],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[0,112,248,1020,2046,4095,4095,2046,0],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[0,2044,0,511,0,4088,0,1022,0],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[112,248,1020,2046,4095,2046,0,0,0],[0,0,0,0,0,0,0,584,1168]],[[0,0,0,0,0,0,0,0,0],[112,248,1020,2046,4095,2046,0,0,0],[0,0,0,0,0,0,0,1092,272]],[[0,0,0,0,0,0,96,192,64],[112,248,1020,2046,4095,2046,0,0,0],[0,0,0,0,0,0,0,0,0]],[[20,14,31,14,4,0,0,0,0],[0,0,448,992,4088,4092,0,0,0],[0,0,0,0,0,0,0,584,1168]],[[448,1794,1543,3586,3584,3840,1932,2044,504],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[24,48,56,30,0,0,0,0,0],[0,0,0,448,992,2040,4092,4092,2040],[0,0,0,0,0,0,0,0,0]],[[24,48,28,14,0,0,0,0,0],[0,0,448,992,4092,4092,0,0,0],[0,0,0,0,0,0,0,584,1168]]];
+  var ICONS = [[[64,584,272,224,1772,224,272,584,64],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[8,34,28,29,28,0,0,0,0],[0,0,0,0,896,1984,4064,4080,2016],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[0,112,248,2044,4094,4095,4095,2046,0],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[0,1020,0,4095,0,2046,0,1020,0],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[112,248,1020,2046,2046,1020,0,0,0],[0,0,0,0,0,0,0,292,584]],[[0,0,0,0,0,0,0,0,0],[112,248,1020,2046,2046,1020,0,1092,272],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,48,96,48,64],[112,248,1020,2046,2046,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[8,2,0,1,0,0,0,0,0],[0,224,496,2040,4092,4092,2040,0,0],[0,0,0,0,0,0,0,584,1168]],[[768,1538,3591,3586,3840,3968,4088,2032,992],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[24,48,48,56,31,14,0,0,0],[0,0,0,0,896,1984,4064,4080,2016],[0,0,0,0,0,0,0,0,0]],[[24,48,16,8,7,6,0,0,0],[0,0,896,1984,4064,4080,2016,0,0],[0,0,0,0,0,0,0,584,1168]]];
   // the 64 colours as the watch screen shows them, in r, g, b order
   var SCREEN = '000000001e410043870068ca2b4a2c27514f16638d007dce5e98605c9b7257a5a24cb4db8ee3918ee69e8aebc084f5f14a161b48274840488a2f6bcc564e365454544f67904180d0759a64759d7671a6a469b5dd9ee5949de7a09becc295f6f299353f983e5a9556948f74d29d5b4d9d60649a70999587d5afa072aea382abababa7bae2c9e89dc9eaa7c7f0c8c3f9f7e35462e25874e16aa3de83dce66e6be6727ce37fa7e194dff1aa86f1ad93efb5b8ecc3ebffeeabfff1b5fff6d3ffffff';
   var THEMES = [
@@ -135,7 +135,7 @@ module.exports = function clayCustom() {
 
   var NIGHT = 0x80, TEMP_BIAS = 100, HOURLY = 8;
   var FRAMES = 28, BUILD_FRAMES = 8, SCROLL_FRAMES = 10, CLOCK_FRAMES = 10, FRAME_MS = 90;
-  var W = 200, H = 228, SKY_H = 88, SIDE_W = 72, ICON_W = 12, ICON_H = 9, CELL = 4;
+  var W = 200, H = 228, SKY_H = 88, SIDE_W = 72, ICON_W = 12, ICON_H = 9;
   var LAYOUT_SUN = 1, LAYOUT_SKY = 2, LAYOUT_RAMP = 3, LAYOUT_STACK = 4;
   var ROW_OFF = 0, ROW_SUN = 1, ROW_STEPS = 2, ROW_BATTERY = 3, ROW_HEART = 4;
   var FX_ASSEMBLE = 0, FX_DROP = 1, FX_ROLL = 2, FX_WIPE = 3, FX_MIX = 4, FX_BOARD = 5;
@@ -334,113 +334,156 @@ module.exports = function clayCustom() {
     return CLOUD;
   }
 
-  function inDisc(x, y, cx, cy, r) { return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + div(r, 2); }
+  var ART_SUN = { w: 11, rows: [32,546,260,112,248,1787,248,112,260,546,32] };
+  var ART_SUN_IN = { w: 11, rows: [0,0,292,112,248,508,248,112,292,0,0] };
+  var ART_SUNS = { w: 7, rows: [8,34,28,93,28,34,8] };
+  var ART_SUNS_IN = { w: 7, rows: [0,42,28,62,28,42,0] };
+  var ART_MOON = { w: 11, rows: [192,384,896,1920,1920,1984,1984,2033,1022,508,248] };
+  var ART_MOONS = { w: 7, rows: [16,48,112,112,120,62,28] };
+  var ART_CLOUD = { w: 11, rows: [112,248,1020,2046,2047,2047,1022] };
+  var ART_SMALL = { w: 9, rows: [56,124,254,511,254] };
+  var ART_BACK = { w: 7, rows: [28,62,127,62] };
+  var ART_FEST = { w: 6, rows: [12,30,63,30] };
+  var ART_BOLT = { w: 5, rows: [3,6,15,6,12] };
+  var ART_N = 11;
+  var INK_NONE = 0, INK_SUN = 1, INK_MOON = 2, INK_CLOUD = 3, INK_BACK = 4, INK_WATER = 5, INK_WHITE = 6, INK_GREEN = 7,
+      INK_RED = 8, INK_YELLOW = 9, INK_BROWN = 10;
 
-  function inCloud(x, y, cx, cy) {
-    return inDisc(x, y, cx - 5, cy, 3) || inDisc(x, y, cx, cy - 2, 5) || inDisc(x, y, cx + 5, cy, 3) ||
-           (x >= cx - 5 && x <= cx + 5 && y >= cy && y <= cy + 3);
+  function put(g, x, y, ink) { if (x >= 0 && x < ART_N && y >= 0 && y < ART_N) { g[y][x] = ink; } }
+
+  function clearRound(g, x, y) {
+    for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) { put(g, x + i, y + j, INK_NONE); } }
   }
 
-  function treeAt(dx, up) { return up >= 2 && up <= 8 && Math.abs(dx) <= div(9 - up, 2); }
-
-  function cloudColour(x, y, cx, cy, lit) {
-    if (S.theme !== 0) { return theme().cloud; }
-    if (y > cy + 2) { return 0x55AAFF; }
-    return lit && !inCloud(x + 1, y - 1, cx, cy) ? 0xAAFFFF : theme().cloud;
+  function stamp(g, a, dx, dy, ink, keyline) {
+    for (var pass = keyline ? 0 : 1; pass < 2; pass++) {
+      for (var y = 0; y < a.rows.length; y++) {
+        for (var x = 0; x < a.w; x++) {
+          if (!(a.rows[y] & (1 << (a.w - 1 - x)))) { continue; }
+          if (pass) { put(g, x + dx, y + dy, ink); } else { clearRound(g, x + dx, y + dy); }
+        }
+      }
+    }
   }
 
-  function artCell(x, y, cols, rows, cat, night, t) {
-    var th = theme();
-    var mx = div(cols, 2), my = div(rows, 2);
+  function star(g, x, y, i, t) {
+    put(g, x, y, INK_WHITE);
+    if (t && (div(t, 4) + i) % 3 === 1) { return; }
+    put(g, x - 1, y, INK_WHITE);
+    put(g, x + 1, y, INK_WHITE);
+    put(g, x, y - 1, INK_WHITE);
+    put(g, x, y + 1, INK_WHITE);
+  }
+
+  function drops(g, top, n, t) {
+    for (var i = 0; i < n; i++) {
+      for (var y = top; y < ART_N; y++) {
+        if (t && (y - top - t + i * 2 + 640) % 4 === 3) { continue; }
+        put(g, 3 * i + 3 - (y - top) - (n < 3 ? 1 : 0), y, INK_WATER);
+      }
+    }
+  }
+
+  function flakes(g, width, t) {
+    for (var y = 8; y < ART_N; y++) {
+      var first = (y - 8 - div(t, 2) + 640) % 2 ? 3 : 1;
+      for (var x = first; x < width; x += 4) { put(g, x, y, INK_WHITE); }
+    }
+  }
+
+  var TREE = ['..Y..', '..G..', '.GGG.', '.GRG.', 'GGGGG', 'GYGGG', '..B..'];
+
+  function treeInk(c, i, t) {
+    var swap = (div(t, 3) + i) & 1;
+    if (c === 'G') { return INK_GREEN; }
+    if (c === 'B') { return INK_BROWN; }
+    if (c === 'R') { return swap ? INK_YELLOW : INK_RED; }
+    if (c === 'Y') { return swap && i ? INK_RED : INK_YELLOW; }
+    return INK_NONE;
+  }
+
+  function composeArt(g, cat, night, t) {
+    var festive = theme().festive;
     var sway = div(t, 4) % 4;
     if (sway === 3) { sway = 1; }
+    var pulse = div(t, 3) % 2;
+    var body = night ? INK_MOON : INK_SUN;
+    var smallBody = night ? ART_MOONS : pulse ? ART_SUNS_IN : ART_SUNS;
+    var cloud = festive ? ART_FEST : ART_CLOUD;
+    var lift = festive ? 1 : 0, streaks = festive ? 2 : 3;
+    var x, y, i, j;
 
-    if (th.festive) {
-      var tx = cols - 5, up = rows - 2 - y;
-      if (treeAt(x - tx, up)) {
-        return hash(x, y) % 6 === 0 ? (((div(t, 3) + x) & 1) ? 0xFF0000 : 0xFFFF00) : 0x00AA00;
-      }
-      if (up >= 0 && up < 2 && x === tx) { return 0xAA5500; }
-      if (up === 9 && x === tx) { return 0xFFFF00; }
-      if (treeAt(x - 1 - tx, up) || treeAt(x + 1 - tx, up) || treeAt(x - tx, up + 1)) { return -1; }
-      if (cat !== SNOW && hash(x, (y - div(t, 2) + 64 * rows) % rows) % 29 === 0) { return 0xFFFFFF; }
-    }
-
-    var showers = cat === SHOWERS, partly = cat === PARTLY || showers;
-    var ox = partly ? mx + 4 : mx, oy = partly ? my - 4 : my;
-    var r = partly ? 4 : 5;
-    if (th.festive) { ox -= 4; oy -= 2; if (!partly) { mx -= 2; } }
-
-    if (cat === CLEAR || partly) {
-      var cx = partly ? mx - 2 : -99, cy = showers ? my : my + 4;
-      var i, j;
-      if (partly && inCloud(x, y, cx + sway - 1, cy)) { return cloudColour(x, y, cx + sway - 1, cy, true); }
-      if (partly) {
-        for (j = -1; j <= 1; j++) {
-          for (i = -1; i <= 1; i++) { if (inCloud(x + i, y + j, cx + sway - 1, cy)) { return -1; } }
-        }
-      }
-      var under = y - (cy + 5);
-      if (showers && under >= 0 && under <= 5 && Math.abs(x - cx) <= 7 && (x - cx + 9) % 3 === 0) {
-        if ((under - t + x * 2 + 640) % 4 < 2) { return th.water; }
-      }
+    if (cat === CLEAR) {
+      if (festive) { stamp(g, smallBody, 0, 1, body, false); }
+      else { stamp(g, night ? ART_MOON : pulse ? ART_SUN_IN : ART_SUN, 0, 0, body, false); }
       if (night) {
-        if (inDisc(x, y, ox, oy, r) && !inDisc(x, y, ox + 3, oy - 2, r - 1)) { return th.fg === 0 ? 0xFFFFAA : th.moon; }
-        var stars = [[3, 3], [cols - 4, rows - 7], [4, rows - 3]];
-        for (i = 0; i < 3; i++) {
-          var sx = Math.abs(x - stars[i][0]), sy = Math.abs(y - stars[i][1]);
-          if (sx + sy === 0) { return 0xFFFFFF; }
-          if (sx + sy === 1 && (t === 0 || (div(t, 4) + i) % 3 !== 1)) { return 0xFFFFFF; }
+        star(g, festive ? 9 : 8, festive ? 1 : 2, 0, t);
+      }
+    } else if (cat === PARTLY) {
+      stamp(g, smallBody, festive ? 0 : 4, 0, body, false);
+      stamp(g, festive ? ART_FEST : ART_SMALL, festive ? div(sway, 2) : sway, 6, INK_CLOUD, true);
+    } else if (cat === SHOWERS) {
+      stamp(g, smallBody, festive ? 0 : 4, 0, body, false);
+      stamp(g, cloud, 0, festive ? 4 : 2, INK_CLOUD, true);
+      drops(g, festive ? 8 : 9, streaks, t);
+    } else if (cat === CLOUD) {
+      stamp(g, ART_BACK, (festive ? 2 : 4) - sway, 0, INK_BACK, false);
+      stamp(g, cloud, 0, festive ? 2 : 3, INK_CLOUD, true);
+    } else if (cat === FOG) {
+      var HALF = [3, 5, 4, 3];
+      for (i = 0; i < 4; i++) {
+        var shift = t ? ((i & 1) ? sway - 1 : 1 - sway) : 0;
+        for (x = 5 - HALF[i]; x <= 5 + HALF[i]; x++) { put(g, x + shift, 2 + 2 * i, INK_CLOUD); }
+      }
+    } else {
+      stamp(g, cloud, 0, lift, INK_CLOUD, false);
+      if (cat === RAIN) { drops(g, 8, streaks, t); }
+      else if (cat === SNOW) { flakes(g, festive ? 6 : ART_N, t); }
+      else if (div(t, 2) % 4 !== 1) { stamp(g, ART_BOLT, festive ? 0 : 3, 6, INK_SUN, false); }
+    }
+
+    if (!festive) { return; }
+    if (cat !== SNOW) {
+      for (y = 0; y < ART_N; y++) {
+        for (x = 0; x < ART_N; x++) {
+          var alone = true;
+          for (j = -1; j <= 1; j++) {
+            for (i = -1; i <= 1; i++) {
+              if (x + i >= 0 && x + i < ART_N && y + j >= 0 && y + j < ART_N && g[y + j][x + i]) { alone = false; }
+            }
+          }
+          if (alone && hash(x, (y - div(t, 2) + 640) % ART_N) % 7 === 0) { g[y][x] = INK_WHITE; }
         }
-        if (hash(x, y) % 43 === 0 && (t === 0 || (hash(y, x) + div(t, 3)) % 3)) { return 0xFFFFFF; }
-        return -1;
       }
-      if (inDisc(x, y, ox, oy, r)) { return th.sun; }
-      var dx = x - ox, dy = y - oy;
-      var onAxis = dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy);
-      var d = Math.max(Math.abs(dx), Math.abs(dy));
-      var lo = r + 2 + div(t, 3) % 2, hi = lo + 2;
-      if (Math.abs(dx) === Math.abs(dy)) { lo = div(lo * 3, 4); hi = div(hi * 3, 4); }
-      return (onAxis && d >= lo && d <= hi) ? th.sun : -1;
     }
-
-    if (cat === FOG) {
-      if (y >= my - 6 && y <= my + 6 && (y - my + 6) % 3 === 0) {
-        var shift = (div(y, 3) & 1) ? sway : -sway;
-        return Math.abs(x - mx - shift * 2) <= 8 ? th.cloud : -1;
+    for (var pass = 0; pass < 2; pass++) {
+      for (y = 0; y < 7; y++) {
+        for (x = 0; x < 5; x++) {
+          var ink = treeInk(TREE[y].charAt(x), y, t);
+          if (!ink) { continue; }
+          if (pass) { put(g, 6 + x, 4 + y, ink); } else { clearRound(g, 6 + x, 4 + y); }
+        }
       }
-      return -1;
     }
+  }
 
-    var mid = cat === CLOUD ? my : my - 3;
-    if (inCloud(x, y, mx + sway - 1, mid)) { return cloudColour(x, y, mx + sway - 1, mid, false); }
-    if (cat === CLOUD) { return inCloud(x, y, mx + 4 - sway, mid - 5) ? (S.theme === 0 ? 0x0055AA : th.rule) : -1; }
-
-    var below = y - (mid + 5);
-    if (below < 0 || below > 6 || Math.abs(x - mx) > 7) { return -1; }
-    if (cat === STORM) {
-      var bolt = (below < 3 && (x === mx + 1 - below || x === mx + 2 - below)) ||
-                 (below === 3 && x >= mx - 2 && x <= mx + 2) ||
-                 (below > 3 && (x === mx + 4 - below || x === mx + 3 - below));
-      return (bolt && div(t, 2) % 4 !== 1) ? th.sun : -1;
+  function drawWeatherDots(x0, y0, pitch, code) {
+    var th = theme(), g = [];
+    for (var n = 0; n < ART_N; n++) { g.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); }
+    composeArt(g, category(code & ~NIGHT), code & NIGHT, frame < 0 ? 0 : frame);
+    var inks = [0, th.sun, th.fg === 0 ? 0xFFFFAA : th.moon, th.cloud, th.water,
+                th.water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500];
+    for (var y = 0; y < ART_N; y++) {
+      for (var x = 0; x < ART_N; x++) {
+        if (g[y][x]) { roundDot(x0 + x * pitch, y0 + y * pitch, pitch - 1, pitch - 1, inks[g[y][x]]); }
+      }
     }
-    if ((x - mx + 8) % 3 !== 0) { return -1; }
-    var fall = (below - (cat === RAIN ? t : div(t, 2)) + x * 2 + 640) % 4;
-    if (cat === RAIN) { return fall < 2 ? th.water : -1; }
-    return fall === 0 ? 0xFFFFFF : -1;
   }
 
   function drawArt(bx, by, bw, bh, code) {
     fillRound(bx, by, bw, bh, 6, theme().panel);
-    var cols = div(bw - 4, CELL), rows = div(bh - 4, CELL);
-    var x0 = bx + div(bw - cols * CELL, 2), y0 = by + div(bh - rows * CELL, 2);
-    var t = frame < 0 ? 0 : frame;
-    for (var y = 0; y < rows; y++) {
-      for (var x = 0; x < cols; x++) {
-        var c = artCell(x, y, cols, rows, category(code & ~NIGHT), code & NIGHT, t);
-        if (c >= 0) { fill(x0 + x * CELL, y0 + y * CELL, CELL - 1, CELL - 1, c); }
-      }
-    }
+    var pitch = div(Math.min(bw, bh), ART_N);
+    drawWeatherDots(bx + div(bw - ART_N * pitch + 1, 2), by + div(bh - ART_N * pitch + 1, 2), pitch, code);
   }
 
   function drawIcon(x, y, code, k) {
@@ -530,16 +573,29 @@ module.exports = function clayCustom() {
     var left = 4 + div(W * 86, 200) + 6, right = W - 3;
     var buf = degrees(now);
     var col = now ? tempColor(now.temp) : theme().dim;
-    var k = S.hours === 1 ? 6 : S.hours === 2 ? 5 : 4;
+    var k = S.hours === 3 ? 4 : 5;
     if (textWidth(buf, k) > right - left) { k = div(right - left + k, 6 * buf.length); }
     var room = right - left - textWidth('NOW', 2) - 2;
     if (now && S.hours === 3 && textWidth(buf, k) > room) { k = 3; }
     if (now && k === 3 && textWidth(buf, k) > room) { buf = buf.slice(0, -1); }
-    if (textWidth(buf, k) <= room) { text(left, top + 2 + 7 * k - 14, 'NOW', 2, theme().dim); }
+    if (textWidth(buf, k) <= room) { text(left, S.hours === 1 ? top + 2 : top + 2 + 7 * k - 14, 'NOW', 2, theme().dim); }
     textRight(right, top + 2, buf, k, col);
 
     var rowsTop = top + 7 * k + 3;
     var step = div(top + height - rowsTop, S.hours);
+    if (S.hours === 1) {
+      var by = rowsTop - 1 + div(top + height - rowsTop - 45, 2);
+      var one = hourAt(1);
+      var slid = slide(W - left, 2);
+      text(left + slid, by, '1H', 2, theme().dim);
+      if (one) { drawIcon(left + slid, by + 18, one.code, 3); }
+      buf = one ? degrees(one) : '--';
+      var freeW = right - left - (one ? ICON_W * 3 + 4 : 0);
+      if (one && textWidth(buf, 3) > freeW) { buf = buf.slice(0, -1); }
+      var tk = textWidth(buf, 3) > freeW ? 2 : 3;
+      textRight(right + slid, by + 18 + div(27 - 7 * tk, 2), buf, tk, one ? tempColor(one.temp) : theme().dim);
+      return;
+    }
     for (var n = 0; n < S.hours; n++) {
       var y = rowsTop + n * step + div(step - 18, 2) + 1;
       var h = hourAt(n + 1);
@@ -610,36 +666,37 @@ module.exports = function clayCustom() {
         if (t && (i + div(t, 3)) % 4 === 0) { continue; }
         x = 4 + hash(i, 3) % (W - 8);
         y = S.date ? 22 + hash(i, 5) % 36 : 4 + hash(i, 5) % 54;
-        if (!inside(keep, x, y)) { fill(x, y, 2, 2, 0xFFFFFF); }
+        if (!inside(keep, x, y)) { roundDot(x, y, 4, 4, 0xFFFFFF); }
       }
     }
     if (cat === RAIN || cat === SHOWERS || cat === STORM || snow) {
-      var n = cat === SHOWERS ? 14 : 26;
+      var n = cat === SHOWERS ? 12 : 22;
       for (i = 0; i < n; i++) {
-        x = 3 + hash(i, 7) % (W - 6);
+        x = 3 + hash(i, 7) % (W - 8);
         y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
         if ((S.date && y < 24) || y > SKY_H - 20 || inside(keep, x, y)) { continue; }
-        fill(x, y, 2, snow ? 2 : 5, snow ? 0xFFFFFF : th.water);
+        if (snow) { roundDot(x, y, 4, 4, 0xFFFFFF); }
+        else { fill(x + 2, y, 3, 3, th.water); fill(x, y + 4, 3, 3, th.water); }
       }
     }
     if (cat === FOG) {
       for (y = 30; y < 68; y += 9) {
         var shift = (div(y, 9) & 1) ? t % 8 : -(t % 8);
-        for (x = -8; x < W + 8; x += 8) { if (!inside(keep, x + shift, y)) { fill(x + shift, y, 6, 2, th.dim); } }
+        for (x = -8; x < W + 8; x += 6) { if (!inside(keep, x + shift, y)) { roundDot(x + shift, y, 5, 5, th.dim); } }
       }
     }
   }
 
   function drawTree(x, bottom, t) {
+    var inks = [0x00AA00, 0xAA5500, 0xFF0000, 0xFFFF00];
     for (var r = 0; r < 7; r++) {
-      var half = div(r + 1, 2);
-      for (var i = -half; i <= half; i++) {
-        var c = hash(r, i + 9) % 5 === 0 ? (((div(t, 3) + i) & 1) ? 0xFF0000 : 0xFFFF00) : 0x00AA00;
-        fill(x + i * 3, bottom - (8 - r) * 3, 3, 3, c);
+      for (var i = 0; i < 5; i++) {
+        var ink = treeInk(TREE[r].charAt(i), r, t);
+        if (!ink) { continue; }
+        var c = ink === INK_GREEN ? 0 : ink === INK_BROWN ? 1 : ink === INK_RED ? 2 : 3;
+        roundDot(x - 8 + i * 4, bottom - 28 + r * 4, 4, 4, inks[c]);
       }
     }
-    fill(x, bottom - 3, 3, 3, 0xAA5500);
-    fill(x, bottom - 27, 3, 3, 0xFFFF00);
   }
 
   // the watch's fixed-point sine, rounded the same way
@@ -719,6 +776,19 @@ module.exports = function clayCustom() {
     var n = hours + (extra ? 1 : 0);
     var cw = div(W - 8 - 3 * (n - 1), n);
     var x, dy, buf;
+    if (n === 1) {
+      var one = hourAt(1);
+      dy = slide(60, 0);
+      fill(4, 171 + dy, cw, 4, one ? tempColor(one.temp) : th.rule);
+      buf = one ? degrees(one) : '--';
+      var lead = textWidth('1H', 2) + 10 + (one ? ICON_W * 3 + 12 : 0);
+      var big = lead + textWidth(buf, 5) > cw ? 4 : 5;
+      x = 4 + div(cw - lead - textWidth(buf, big), 2);
+      text(x, 194 + dy, '1H', 2, th.dim);
+      if (one) { drawIcon(x + textWidth('1H', 2) + 10, 188 + dy, one.code, 3); }
+      text(x + lead, 202 - div(7 * big, 2) + dy, buf, big, th.fg);
+      return;
+    }
     var k = 3;
     for (var j = 0; j < hours; j++) {
       var w = hourAt(j + 1);
@@ -758,20 +828,17 @@ module.exports = function clayCustom() {
     var date = S.date, anim = frame < 0 ? 0 : frame, th = theme();
     skyColour(sunSpan());
 
-    var cell = date ? 4 : 5, cols = date ? 19 : 16, rows = date ? 15 : 16;
-    var ax = W - cols * cell - 2, ay = date ? 24 : 4;
-    for (var y = 0; y < rows; y++) {
-      for (var x = 0; x < cols; x++) {
-        var c = artCell(x, y, cols, rows, category(code & ~NIGHT), code & NIGHT, anim);
-        if (c >= 0) { fill(ax + x * cell, ay + y * cell, cell - 1, cell - 1, c); }
-      }
-    }
+    var pitch = date ? 6 : 7;
+    drawWeatherDots(W - ART_N * pitch - 1, date ? 21 : 6, pitch, code);
+
     if (date) { drawDate(6, th.fg, accent()); }
 
     var buf = degrees(now);
-    var k = 6;
+    var row = S.row !== ROW_OFF;
+    var k = row ? 6 : 8;
     while (k > 3 && textWidth(buf, k) > (date ? 104 : 96)) { k--; }
-    text(6, date ? 24 : 12, buf, k, th.fg);
+    var head = date ? 22 : 2;
+    text(6, row ? (date ? 24 : 12) : head + div(SKY_H - head - 7 * k, 2), buf, k, th.fg);
 
     if (S.row !== ROW_OFF) {
       for (var i = 0; i < 4; i++) {
@@ -817,7 +884,7 @@ module.exports = function clayCustom() {
       if (w) { drawIcon(mid - ICON_W, top - 40, w.code, 2); }
       var buf = w ? (bare ? '' + w.temp : degrees(w)) : '--';
       text(mid - div(textWidth(buf, 2), 2), top - 18, buf, 2, th.fg);
-      var cells = div(cw - 4, 6), bx = mid - cells * 3, rows = div(height + 3, 6);
+      var cells = n === 2 ? 8 : div(cw - 4, 6), bx = mid - cells * 3, rows = div(height + 3, 6);
       for (var y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
         var dot = !w ? th.rule : th.temp ? th.temp : rampColour(celsius(w.temp) - 2 * (rows - 1 - r));
         for (var col = 0; col < cells; col++) { roundDot(bx + col * 6, y, 5, 5, dot); }
@@ -841,7 +908,7 @@ module.exports = function clayCustom() {
     var th = theme(), now = currentWeather(), mark = markColour(now);
     var date = S.date, row = S.row !== ROW_OFF, left = S.side === 1;
     var wx = left ? 4 : W - 4 - SIDE_W;
-    var cx = left ? W - 111 : 6;
+    var cx = left ? W - 109 : 4;
     var off = slide(W, 0);
     if (date) { drawDate(6, th.fg, accent()); }
 
@@ -853,15 +920,24 @@ module.exports = function clayCustom() {
     drawArt(wx, top, SIDE_W, artH, now ? now.code : 0);
     var buf = degrees(now);
     var ty = top + artH + 6;
-    text(wx + div(SIDE_W - textWidth(buf, 3), 2), ty, buf, 3, mark);
+    textRight(wx + SIDE_W, ty, buf, 3, mark);
     var bare = false;
     for (var j = 1; j <= S.hours; j++) {
       var w = hourAt(j);
       if (w && textWidth(degrees(w), 2) > SIDE_W - 34) { bare = true; }
     }
     var rowsTop = ty + 26;
-    var step = div(bottom - rowsTop, 3);
-    for (var i = 1; i <= S.hours; i++) {
+    var step = div(bottom - rowsTop, S.hours > 1 ? S.hours : 2);
+    if (S.hours === 1) {
+      var by = ty + 21 + div(bottom - ty - 21 - 68, 2);
+      var one = hourAt(1);
+      var slid = (left ? -1 : 1) * slide(SIDE_W + 8, 2);
+      text(wx + div(SIDE_W - textWidth('1H', 2), 2) + slid, by, '1H', 2, th.dim);
+      if (one) { drawIcon(wx + div(SIDE_W - ICON_W * 3, 2) + slid, by + 17, one.code, 3); }
+      buf = one ? degrees(one) : '--';
+      text(wx + div(SIDE_W - textWidth(buf, 3), 2) + slid, by + 47, buf, 3, one ? tempColor(one.temp) : th.dim);
+    }
+    for (var i = 1; i <= S.hours && S.hours > 1; i++) {
       var y = rowsTop + (i - 1) * step + div(step - 18, 2);
       var h = hourAt(i);
       var move = (left ? -1 : 1) * slide(SIDE_W + 8, 2 * i);

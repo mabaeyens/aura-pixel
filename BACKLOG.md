@@ -6,6 +6,7 @@
 
 ## Done
 
+- 2026-12-26 Redrew the weather art as big round dots like the clock, with filled icons. Gave a single forecast hour its own block in every layout, lined up Stack, and let the Sky temperature grow without the bottom row.
 - 2026-12-26 Design pass after an adversarial review: finer temperature ramp with a matching default accent, heavier round digits, dithered sky, dot bars in Ramp, overlap and no-data fixes. Flip dots and Split flap became one Airport board effect.
 - 2026-12-26 Created the store listing as Hidden, with the earlier banner and GIFs.
 - 2026-12-26 Added clock effects (including Flip dots and Split flap), a live preview on the settings page, a build number, store screenshots and the listing banner. Wrote the store listing text.
@@ -18,7 +19,8 @@
 - Real-watch check of the five layouts and their toggles.
 - Real-watch check of the clock effects and their speed, then pick the default.
 - Real-watch check of the new look: warm colours on the panel, the dithered sky, digit legibility, shading on Ramp bars and clouds.
-- Redraw the weather art and icons (including the crowded Christmas art), with mock-ups to choose from.
+- Check the daytime and dusk sky dithering on the watch.
+- Mock up dotted small icons; keep the temperature colours on Ramp bars in the other themes; improve the Paper theme's sun and icons.
 - Redo the store screenshots and banner with the new look once the default clock effect is picked.
 - Keep the listing Hidden until the hold lifts. Decide whether the Retro Face credit line stays in the description (`docs/store/listing.md`).
 

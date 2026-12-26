@@ -301,127 +301,173 @@ static int wx_category(int code) {
   return WX_CLOUD;
 }
 
-#define CELL 4   // art is a grid of 3 px dots on a 4 px pitch
+// Weather art: big round dots on an 11 x 11 grid, the same dots as the clock.
+#define ART_N 11
+typedef struct { uint8_t w, h; uint16_t rows[ART_N]; } Art;
+static const Art ART_SUN = { 11, 11, { 0x20, 0x222, 0x104, 0x70, 0xF8, 0x6FB, 0xF8, 0x70, 0x104, 0x222, 0x20 } };
+static const Art ART_SUN_IN = { 11, 11, { 0x0, 0x0, 0x124, 0x70, 0xF8, 0x1FC, 0xF8, 0x70, 0x124, 0x0, 0x0 } };
+static const Art ART_SUNS = { 7, 7, { 0x8, 0x22, 0x1C, 0x5D, 0x1C, 0x22, 0x8 } };
+static const Art ART_SUNS_IN = { 7, 7, { 0x0, 0x2A, 0x1C, 0x3E, 0x1C, 0x2A, 0x0 } };
+static const Art ART_MOON = { 11, 11, { 0xC0, 0x180, 0x380, 0x780, 0x780, 0x7C0, 0x7C0, 0x7F1, 0x3FE, 0x1FC, 0xF8 } };
+static const Art ART_MOONS = { 7, 7, { 0x10, 0x30, 0x70, 0x70, 0x78, 0x3E, 0x1C } };
+static const Art ART_CLOUD = { 11, 7, { 0x70, 0xF8, 0x3FC, 0x7FE, 0x7FF, 0x7FF, 0x3FE } };
+static const Art ART_SMALL = { 9, 5, { 0x38, 0x7C, 0xFE, 0x1FF, 0xFE } };
+static const Art ART_BACK = { 7, 4, { 0x1C, 0x3E, 0x7F, 0x3E } };
+static const Art ART_FEST = { 6, 4, { 0xC, 0x1E, 0x3F, 0x1E } };
+static const Art ART_BOLT = { 5, 5, { 0x3, 0x6, 0xF, 0x6, 0xC } };
 
-static bool in_disc(int x, int y, int cx, int cy, int r) {
-  return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + r / 2;
+enum { INK_NONE, INK_SUN, INK_MOON, INK_CLOUD, INK_BACK, INK_WATER, INK_WHITE, INK_GREEN, INK_RED, INK_YELLOW, INK_BROWN };
+typedef uint8_t Grid[ART_N][ART_N];
+
+static void put(Grid g, int x, int y, int ink) {
+  if (x >= 0 && x < ART_N && y >= 0 && y < ART_N) g[y][x] = ink;
 }
 
-static bool in_cloud(int x, int y, int cx, int cy) {
-  return in_disc(x, y, cx - 5, cy, 3) || in_disc(x, y, cx, cy - 2, 5) || in_disc(x, y, cx + 5, cy, 3)
-      || (x >= cx - 5 && x <= cx + 5 && y >= cy && y <= cy + 3);
+// Clears a one dot gap round a cell, so that what goes on top stands apart.
+static void clear_round(Grid g, int x, int y) {
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) put(g, x + i, y + j, INK_NONE);
+  }
 }
 
-static bool tree_at(int dx, int up) {
-  return up >= 2 && up <= 8 && abs(dx) <= (9 - up) / 2;
+static void stamp(Grid g, const Art *a, int dx, int dy, int ink, bool keyline) {
+  for (int pass = keyline ? 0 : 1; pass < 2; pass++) {
+    for (int y = 0; y < a->h; y++) {
+      for (int x = 0; x < a->w; x++) {
+        if (!(a->rows[y] & (1 << (a->w - 1 - x)))) continue;
+        if (pass) put(g, x + dx, y + dy, ink);
+        else clear_round(g, x + dx, y + dy);
+      }
+    }
+  }
 }
 
-// Aura's clouds have a shaded underside and, when the sun is out, a lit edge.
-static int32_t cloud_colour(int x, int y, int cx, int cy, bool lit) {
-  if (s_cfg.theme != 0) return theme()->cloud;
-  if (y > cy + 2) return 0x55AAFF;
-  return lit && !in_cloud(x + 1, y - 1, cx, cy) ? 0xAAFFFF : theme()->cloud;
+static void star(Grid g, int x, int y, int i, int t) {
+  put(g, x, y, INK_WHITE);
+  if (t && (t / 4 + i) % 3 == 1) return;   // twinkle
+  put(g, x - 1, y, INK_WHITE);
+  put(g, x + 1, y, INK_WHITE);
+  put(g, x, y - 1, INK_WHITE);
+  put(g, x, y + 1, INK_WHITE);
 }
 
-// The colour of one art cell, or -1 for the panel showing through. `t` is the
-// animation step; at rest it is 0.
-static int32_t art_cell(int x, int y, int cols, int rows, int cat, bool night, int t) {
-  const Theme *th = theme();
-  int mx = cols / 2, my = rows / 2;
+// Slanted streaks of rain, `n` of them, from row `top` to the bottom.
+static void drops(Grid g, int top, int n, int t) {
+  for (int i = 0; i < n; i++) {
+    for (int y = top; y < ART_N; y++) {
+      if (t && (y - top - t + i * 2 + 640) % 4 == 3) continue;
+      put(g, 3 * i + 3 - (y - top) - (n < 3), y, INK_WATER);
+    }
+  }
+}
+
+static void flakes(Grid g, int width, int t) {
+  for (int y = 8; y < ART_N; y++) {
+    int first = (y - 8 - t / 2 + 640) % 2 ? 3 : 1;
+    for (int x = first; x < width; x += 4) put(g, x, y, INK_WHITE);
+  }
+}
+
+static const char *const TREE[] = { "..Y..", "..G..", ".GGG.", ".GRG.", "GGGGG", "GYGGG", "..B.." };
+
+static int tree_ink(char c, int i, int t) {
+  bool swap = (t / 3 + i) & 1;
+  if (c == 'G') return INK_GREEN;
+  if (c == 'B') return INK_BROWN;
+  if (c == 'R') return swap ? INK_YELLOW : INK_RED;
+  if (c == 'Y') return swap && i ? INK_RED : INK_YELLOW;
+  return INK_NONE;
+}
+
+// Fills the grid for one kind of weather. `t` is the animation step; 0 at rest.
+static void compose_art(Grid g, int cat, bool night, int t) {
+  bool festive = theme()->festive;
   int sway = (t / 4) % 4; if (sway == 3) sway = 1;   // 0 1 2 1
+  bool pulse = (t / 3) % 2;
+  int body = night ? INK_MOON : INK_SUN;
+  const Art *small_body = night ? &ART_MOONS : pulse ? &ART_SUNS_IN : &ART_SUNS;
+  // In the Christmas scheme everything moves up and left to make room for the tree.
+  const Art *cloud = festive ? &ART_FEST : &ART_CLOUD;
+  int lift = festive ? 1 : 0, streaks = festive ? 2 : 3;
 
-  if (th->festive) {
-    // Snow falls behind a little tree in the lower right corner.
-    int tx = cols - 5, up = rows - 2 - y;
-    if (tree_at(x - tx, up)) {
-      return (hash(x, y) % 6 == 0) ? (((t / 3 + x) & 1) ? 0xFF0000 : 0xFFFF00) : 0x00AA00;
-    }
-    if (up >= 0 && up < 2 && x == tx) return 0xAA5500;
-    if (up == 9 && x == tx) return 0xFFFF00;
-    if (tree_at(x - 1 - tx, up) || tree_at(x + 1 - tx, up) || tree_at(x - tx, up + 1)) return -1;
-    if (cat != WX_SNOW && hash(x, (y - t / 2 + 64 * rows) % rows) % 29 == 0) return 0xFFFFFF;
-  }
-
-  bool showers = cat == WX_SHOWERS;
-  bool partly = cat == WX_PARTLY || showers;
-  int ox = partly ? mx + 4 : mx, oy = partly ? my - 4 : my;
-  int r = partly ? 4 : 5;
-  if (th->festive) { ox -= 4; oy -= 2; if (!partly) mx -= 2; }   // keep sun and moon clear of the tree
-
-  if (cat == WX_CLEAR || partly) {
-    int cx = partly ? mx - 2 : -99, cy = showers ? my : my + 4;
-    if (partly && in_cloud(x, y, cx + sway - 1, cy)) return cloud_colour(x, y, cx + sway - 1, cy, true);
-    if (partly) {
-      for (int j = -1; j <= 1; j++) {
-        for (int i = -1; i <= 1; i++) if (in_cloud(x + i, y + j, cx + sway - 1, cy)) return -1;
-      }
-    }
-    int under = y - (cy + 5);
-    if (showers && under >= 0 && under <= 5 && abs(x - cx) <= 7 && (x - cx + 9) % 3 == 0) {
-      if ((under - t + x * 2 + 640) % 4 < 2) return th->water;
-    }
+  if (cat == WX_CLEAR) {
+    if (festive) stamp(g, small_body, 0, 1, body, false);
+    else stamp(g, night ? &ART_MOON : pulse ? &ART_SUN_IN : &ART_SUN, 0, 0, body, false);
     if (night) {
-      if (in_disc(x, y, ox, oy, r) && !in_disc(x, y, ox + 3, oy - 2, r - 1)) return th->fg == 0 ? 0xFFFFAA : th->moon;
-      // Three four-pointed stars, their tips twinkling, and a few faint dots.
-      const int stars[3][2] = { { 3, 3 }, { cols - 4, rows - 7 }, { 4, rows - 3 } };
-      for (int i = 0; i < 3; i++) {
-        int sx = abs(x - stars[i][0]), sy = abs(y - stars[i][1]);
-        if (sx + sy == 0) return 0xFFFFFF;
-        if (sx + sy == 1 && (t == 0 || (t / 4 + i) % 3 != 1)) return 0xFFFFFF;
+      star(g, festive ? 9 : 8, festive ? 1 : 2, 0, t);
+    }
+  } else if (cat == WX_PARTLY) {
+    stamp(g, small_body, festive ? 0 : 4, 0, body, false);
+    stamp(g, festive ? &ART_FEST : &ART_SMALL, festive ? sway / 2 : sway, 6, INK_CLOUD, true);
+  } else if (cat == WX_SHOWERS) {
+    stamp(g, small_body, festive ? 0 : 4, 0, body, false);
+    stamp(g, cloud, 0, festive ? 4 : 2, INK_CLOUD, true);
+    drops(g, festive ? 8 : 9, streaks, t);
+  } else if (cat == WX_CLOUD) {
+    stamp(g, &ART_BACK, (festive ? 2 : 4) - sway, 0, INK_BACK, false);
+    stamp(g, cloud, 0, festive ? 2 : 3, INK_CLOUD, true);
+  } else if (cat == WX_FOG) {
+    static const int HALF[] = { 3, 5, 4, 3 };
+    for (int i = 0; i < 4; i++) {
+      int shift = t ? ((i & 1) ? sway - 1 : 1 - sway) : 0;
+      for (int x = 5 - HALF[i]; x <= 5 + HALF[i]; x++) put(g, x + shift, 2 + 2 * i, INK_CLOUD);
+    }
+  } else {
+    stamp(g, cloud, 0, lift, INK_CLOUD, false);
+    if (cat == WX_RAIN) drops(g, 8, streaks, t);
+    else if (cat == WX_SNOW) flakes(g, festive ? 6 : ART_N, t);
+    else if ((t / 2) % 4 != 1) stamp(g, &ART_BOLT, festive ? 0 : 3, 6, INK_SUN, false);
+  }
+
+  if (!festive) return;
+  // A few flakes of snow in the empty sky, then the tree in the lower right corner.
+  if (cat != WX_SNOW) {
+    for (int y = 0; y < ART_N; y++) {
+      for (int x = 0; x < ART_N; x++) {
+        bool alone = true;
+        for (int j = -1; j <= 1; j++) {
+          for (int i = -1; i <= 1; i++) {
+            if (x + i >= 0 && x + i < ART_N && y + j >= 0 && y + j < ART_N && g[y + j][x + i]) alone = false;
+          }
+        }
+        if (alone && hash(x, (y - t / 2 + 640) % ART_N) % 7 == 0) g[y][x] = INK_WHITE;
       }
-      if (hash(x, y) % 43 == 0 && (t == 0 || (hash(y, x) + t / 3) % 3)) return 0xFFFFFF;
-      return -1;
     }
-    if (in_disc(x, y, ox, oy, r)) return th->sun;
-    // Eight rays that breathe in and out while animating.
-    int dx = x - ox, dy = y - oy;
-    bool on_axis = dx == 0 || dy == 0 || abs(dx) == abs(dy);
-    int d = abs(dx) > abs(dy) ? abs(dx) : abs(dy);
-    int lo = r + 2 + (t / 3) % 2, hi = lo + 2;
-    if (abs(dx) == abs(dy)) { lo = lo * 3 / 4; hi = hi * 3 / 4; }
-    return (on_axis && d >= lo && d <= hi) ? (int32_t)th->sun : -1;
   }
-
-  if (cat == WX_FOG) {
-    if (y >= my - 6 && y <= my + 6 && (y - my + 6) % 3 == 0) {
-      int shift = ((y / 3) & 1) ? sway : -sway;
-      return (abs(x - mx - shift * 2) <= 8) ? (int32_t)th->cloud : -1;
+  for (int pass = 0; pass < 2; pass++) {
+    for (int y = 0; y < 7; y++) {
+      for (int x = 0; x < 5; x++) {
+        int ink = tree_ink(TREE[y][x], y, t);
+        if (!ink) continue;
+        if (pass) put(g, 6 + x, 4 + y, ink);
+        else clear_round(g, 6 + x, 4 + y);
+      }
     }
-    return -1;
   }
+}
 
-  int cy = cat == WX_CLOUD ? my : my - 3;
-  if (in_cloud(x, y, mx + sway - 1, cy)) return cloud_colour(x, y, mx + sway - 1, cy, false);
-  if (cat == WX_CLOUD) return in_cloud(x, y, mx + 4 - sway, cy - 5) ? (int32_t)(s_cfg.theme == 0 ? 0x0055AA : th->rule) : -1;
-
-  int below = y - (cy + 5);
-  if (below < 0 || below > 6 || abs(x - mx) > 7) return -1;
-  if (cat == WX_STORM) {
-    bool bolt = (below < 3 && (x == mx + 1 - below || x == mx + 2 - below))
-             || (below == 3 && x >= mx - 2 && x <= mx + 2)
-             || (below > 3 && (x == mx + 4 - below || x == mx + 3 - below));
-    return (bolt && (t / 2) % 4 != 1) ? (int32_t)th->sun : -1;
+// The dots of one kind of weather, `pitch` pixels apart, from (x0, y0).
+static void draw_weather_dots(GContext *ctx, int x0, int y0, int pitch, int code) {
+  const Theme *th = theme();
+  int cat = s_wx.fetched ? wx_category(code & ~NIGHT_BIT) : WX_CLOUD;
+  Grid g;
+  memset(g, 0, sizeof(g));
+  compose_art(g, cat, code & NIGHT_BIT, s_frame < 0 ? 0 : s_frame);
+  uint32_t ink[] = { 0, th->sun, th->fg == 0 ? 0xFFFFAA : th->moon, th->cloud, th->water,
+                     th->water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500 };
+  for (int y = 0; y < ART_N; y++) {
+    for (int x = 0; x < ART_N; x++) {
+      if (g[y][x]) round_dot(ctx, x0 + x * pitch, y0 + y * pitch, pitch - 1, pitch - 1, ink[g[y][x]]);
+    }
   }
-  if ((x - mx + 8) % 3 != 0) return -1;
-  int fall = (below - (cat == WX_RAIN ? t : t / 2) + x * 2 + 640) % 4;
-  if (cat == WX_RAIN) return fall < 2 ? (int32_t)th->water : -1;
-  return fall == 0 ? (int32_t)0xFFFFFF : -1;
 }
 
 static void draw_art(GContext *ctx, GRect box, int code) {
   graphics_context_set_fill_color(ctx, GColorFromHEX(theme()->panel));
   graphics_fill_rect(ctx, box, 6, GCornersAll);
-  int cols = (box.size.w - 4) / CELL, rows = (box.size.h - 4) / CELL;
-  int x0 = box.origin.x + (box.size.w - cols * CELL) / 2;
-  int y0 = box.origin.y + (box.size.h - rows * CELL) / 2;
-  int cat = s_wx.fetched ? wx_category(code & ~NIGHT_BIT) : WX_CLOUD;
-  int t = s_frame < 0 ? 0 : s_frame;
-  for (int y = 0; y < rows; y++) {
-    for (int x = 0; x < cols; x++) {
-      int32_t c = art_cell(x, y, cols, rows, cat, code & NIGHT_BIT, t);
-      if (c >= 0) fill(ctx, x0 + x * CELL, y0 + y * CELL, CELL - 1, CELL - 1, c);
-    }
-  }
+  int pitch = (box.size.w < box.size.h ? box.size.w : box.size.h) / ART_N;
+  draw_weather_dots(ctx, box.origin.x + (box.size.w - ART_N * pitch + 1) / 2,
+                    box.origin.y + (box.size.h - ART_N * pitch + 1) / 2, pitch, code);
 }
 
 // A 12 x 9 pixel icon drawn with dots of k pixels.
@@ -476,7 +522,7 @@ static void draw_weather(GContext *ctx, int w, int top, int height) {
   else snprintf(buf, sizeof(buf), "--\xB0");
   uint32_t col = have ? temp_color(now_temp) : theme()->dim;
   // Fewer forecast rows leave room for a larger current temperature.
-  int k = (s_cfg.hours == 1) ? 6 : (s_cfg.hours == 2) ? 5 : 4;
+  int k = (s_cfg.hours == 3) ? 4 : 5;
   if (text_width(buf, k) > right - left) k = (right - left + k) / (6 * (int)strlen(buf));
   // "NOW" is as large as the hour labels. At the small size a long temperature
   // such as -12 gives up its degree sign to make room; larger temperatures
@@ -484,12 +530,28 @@ static void draw_weather(GContext *ctx, int w, int top, int height) {
   int room = right - left - text_width("NOW", 2) - 2;
   if (have && s_cfg.hours == 3 && text_width(buf, k) > room) k = 3;
   if (have && k == 3 && text_width(buf, k) > room) buf[strlen(buf) - 1] = '\0';
-  if (text_width(buf, k) <= room) text(ctx, left, top + 2 + 7 * k - 14, "NOW", 2, theme()->dim);
+  if (text_width(buf, k) <= room) text(ctx, left, s_cfg.hours == 1 ? top + 2 : top + 2 + 7 * k - 14, "NOW", 2, theme()->dim);
   text_right(ctx, right, top + 2, buf, k, col);
 
   int rows_top = top + 7 * k + 3;
   int rows_h = top + height - rows_top;
   int step = rows_h / s_cfg.hours;
+  if (s_cfg.hours == 1) {
+    // A single hour gets a block of its own: label, then a large icon and temperature.
+    int y = rows_top - 1 + (rows_h - 45) / 2;
+    int temp = 0, code = 0;
+    bool ok = hour_at(1, &temp, &code);
+    int in = slide(w - left, 2);
+    text(ctx, left + in, y, "1H", 2, theme()->dim);
+    if (ok) draw_icon(ctx, left + in, y + 18, code, 3);
+    if (ok) snprintf(buf, sizeof(buf), "%d\xB0", temp);
+    else snprintf(buf, sizeof(buf), "--");
+    int free_w = right - left - (ok ? ICON_W * 3 + 4 : 0);
+    if (ok && text_width(buf, 3) > free_w) buf[strlen(buf) - 1] = '\0';
+    int tk = text_width(buf, 3) > free_w ? 2 : 3;
+    text_right(ctx, right + in, y + 18 + (27 - 7 * tk) / 2, buf, tk, ok ? temp_color(temp) : theme()->dim);
+    return;
+  }
   for (int n = 0; n < s_cfg.hours; n++) {
     int y = rows_top + n * step + (step - 18) / 2 + 1;
     int temp = 0, code = 0;
@@ -668,39 +730,43 @@ static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t, 
       if (t && (i + t / 3) % 4 == 0) continue;   // twinkle
       int x = 4 + hash(i, 3) % (w - 8);
       int y = s_cfg.date ? 22 + hash(i, 5) % 36 : 4 + hash(i, 5) % 54;   // clear of the date
-      if (!inside(keep, x, y)) fill(ctx, x, y, 2, 2, 0xFFFFFF);
+      if (!inside(keep, x, y)) round_dot(ctx, x, y, 4, 4, 0xFFFFFF);
     }
   }
   if (cat == WX_RAIN || cat == WX_SHOWERS || cat == WX_STORM || snow) {
-    int n = (cat == WX_SHOWERS) ? 14 : 26;
+    int n = (cat == WX_SHOWERS) ? 12 : 22;
     for (int i = 0; i < n; i++) {
-      int x = 3 + hash(i, 7) % (w - 6);
+      int x = 3 + hash(i, 7) % (w - 8);
       int y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
       if ((s_cfg.date && y < 24) || y > SKY_H - 20 || inside(keep, x, y)) continue;
-      fill(ctx, x, y, 2, snow ? 2 : 5, snow ? 0xFFFFFF : th->water);
+      if (snow) {
+        round_dot(ctx, x, y, 4, 4, 0xFFFFFF);
+      } else {
+        fill(ctx, x + 2, y, 3, 3, th->water);
+        fill(ctx, x, y + 4, 3, 3, th->water);
+      }
     }
   }
   if (cat == WX_FOG) {
     for (int y = 30; y < 68; y += 9) {
       int shift = ((y / 9) & 1) ? t % 8 : -(t % 8);
-      for (int x = -8; x < w + 8; x += 8) {
-        if (!inside(keep, x + shift, y)) fill(ctx, x + shift, y, 6, 2, th->dim);
+      for (int x = -8; x < w + 8; x += 6) {
+        if (!inside(keep, x + shift, y)) round_dot(ctx, x + shift, y, 5, 5, th->dim);
       }
     }
   }
 }
 
 static void draw_tree(GContext *ctx, int x, int bottom, int t) {
+  static const uint32_t INK[] = { 0x00AA00, 0xAA5500, 0xFF0000, 0xFFFF00 };
   for (int r = 0; r < 7; r++) {
-    int half = (r + 1) / 2;
-    for (int i = -half; i <= half; i++) {
-      bool bauble = hash(r, i + 9) % 5 == 0;
-      uint32_t c = bauble ? (((t / 3 + i) & 1) ? 0xFF0000 : 0xFFFF00) : 0x00AA00;
-      fill(ctx, x + i * 3, bottom - (8 - r) * 3, 3, 3, c);
+    for (int i = 0; i < 5; i++) {
+      int ink = tree_ink(TREE[r][i], r, t);
+      if (!ink) continue;
+      int c = ink == INK_GREEN ? 0 : ink == INK_BROWN ? 1 : ink == INK_RED ? 2 : 3;
+      round_dot(ctx, x - 8 + i * 4, bottom - 28 + r * 4, 4, 4, INK[c]);
     }
   }
-  fill(ctx, x, bottom - 3, 3, 3, 0xAA5500);
-  fill(ctx, x, bottom - 27, 3, 3, 0xFFFF00);
 }
 
 static void arc_point(int share, int base, int ry, int *x, int *y) {
@@ -820,6 +886,23 @@ static void draw_columns(GContext *ctx, int w) {
   int cw = (w - 8 - 3 * (n - 1)) / n;
   char buf[12];
 
+  if (n == 1) {
+    // A single hour takes the whole width: label, large icon, large temperature.
+    int temp = 0, code = 0;
+    bool ok = hour_at(1, &temp, &code);
+    int dy = slide(60, 0);
+    fill(ctx, 4, 171 + dy, cw, 4, ok ? temp_color(temp) : th->rule);
+    if (ok) snprintf(buf, sizeof(buf), "%d\xB0", temp);
+    else snprintf(buf, sizeof(buf), "--");
+    int lead = text_width("1H", 2) + 10 + (ok ? ICON_W * 3 + 12 : 0);
+    int k = lead + text_width(buf, 5) > cw ? 4 : 5;
+    int x = 4 + (cw - lead - text_width(buf, k)) / 2;
+    text(ctx, x, 194 + dy, "1H", 2, th->dim);
+    if (ok) draw_icon(ctx, x + text_width("1H", 2) + 10, 188 + dy, code, 3);
+    text(ctx, x + lead, 202 - 7 * k / 2 + dy, buf, k, th->fg);
+    return;
+  }
+
   // 3 if every value fits its column at that size.
   int k = 3;
   for (int i = 0; i < hours; i++) {
@@ -900,29 +983,23 @@ static void draw_sky_layout(GContext *ctx, int w, struct tm *t) {
   int temp = 0, code = 0;
   bool have = current_weather(&temp, &code);
   bool date = s_cfg.date;
-  int anim = s_frame < 0 ? 0 : s_frame;
   const Theme *th = theme();
 
   draw_sky_colour(ctx, w, sun_span(now), now);
 
   // Without the date row the art and the temperature grow into its space.
-  int cell = date ? 4 : 5, cols = date ? 19 : 16, rows = date ? 15 : 16;
-  int ax = w - cols * cell - 2, ay = date ? 24 : 4;   // under the date and week
-  int cat = s_wx.fetched ? wx_category(code & ~NIGHT_BIT) : WX_CLOUD;
-  for (int y = 0; y < rows; y++) {
-    for (int x = 0; x < cols; x++) {
-      int32_t c = art_cell(x, y, cols, rows, cat, code & NIGHT_BIT, anim);
-      if (c >= 0) fill(ctx, ax + x * cell, ay + y * cell, cell - 1, cell - 1, c);
-    }
-  }
+  int pitch = date ? 6 : 7;
+  draw_weather_dots(ctx, w - ART_N * pitch - 1, date ? 21 : 6, pitch, code);   // under the date and week
   if (date) draw_date(ctx, w, t);
 
   char buf[16];
   if (have) snprintf(buf, sizeof(buf), "%d\xB0", temp);
   else snprintf(buf, sizeof(buf), "--\xB0");
-  int k = 6;
+  bool row = s_cfg.row != ROW_OFF;
+  int k = row ? 6 : 8;
   while (k > 3 && text_width(buf, k) > (date ? 104 : 96)) k--;
-  text(ctx, 6, date ? 24 : 12, buf, k, th->fg);
+  int head = date ? 22 : 2;   // without the sunrise line, centre it in the sky
+  text(ctx, 6, row ? (date ? 24 : 12) : head + (SKY_H - head - 7 * k) / 2, buf, k, th->fg);
 
   int32_t when;
   bool rising;
@@ -996,7 +1073,7 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
     }
     text(ctx, mid - text_width(buf, 2) / 2, top - 18, buf, 2, th->fg);
     // The top dots are the temperature itself; each row below is 2 degrees colder.
-    int cells = (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 3) / 6;
+    int cells = n == 2 ? 8 : (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 3) / 6;
     for (int y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
       uint32_t dot = !ok[i] ? th->rule : th->temp ? th->temp : ramp_color(celsius(temps[i]) - 2 * (rows - 1 - r));
       for (int col = 0; col < cells; col++) round_dot(ctx, bx + col * 6, y, 5, 5, dot);
@@ -1028,7 +1105,7 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
   bool date = s_cfg.date, row = s_cfg.row != ROW_OFF;
   bool left = s_cfg.side == 1;
   int wx = left ? 4 : w - 4 - SIDE_W;   // weather column
-  int cx = left ? w - 111 : 6;          // clock column
+  int cx = left ? w - 109 : 4;          // clock column
   int off = scroll_offset(w);
 
   if (date) draw_date(ctx, w, t);
@@ -1045,7 +1122,7 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
   if (have) snprintf(buf, sizeof(buf), "%d\xB0", temp);
   else snprintf(buf, sizeof(buf), "--\xB0");
   int ty = top + art_h + 6;
-  text(ctx, wx + (SIDE_W - text_width(buf, 3)) / 2, ty, buf, 3, mark);
+  text_right(ctx, wx + SIDE_W, ty, buf, 3, mark);
   bool bare = false;   // one long temperature takes the degree sign off all rows
   for (int i = 1; i <= s_cfg.hours; i++) {
     int ht = 0, hc = 0;
@@ -1054,8 +1131,20 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
     if (text_width(buf, 2) > SIDE_W - 34) bare = true;
   }
   int rows_top = ty + 26;
-  int step = (bottom - rows_top) / 3;
-  for (int i = 1; i <= s_cfg.hours; i++) {
+  int step = (bottom - rows_top) / (s_cfg.hours > 1 ? s_cfg.hours : 2);
+  if (s_cfg.hours == 1) {
+    // A single hour is stacked and centred: label, large icon, large temperature.
+    int y = ty + 21 + (bottom - ty - 21 - 68) / 2;
+    int ht = 0, hc = 0;
+    bool ok = hour_at(1, &ht, &hc);
+    int in = (left ? -1 : 1) * slide(SIDE_W + 8, 2);
+    text(ctx, wx + (SIDE_W - text_width("1H", 2)) / 2 + in, y, "1H", 2, th->dim);
+    if (ok) draw_icon(ctx, wx + (SIDE_W - ICON_W * 3) / 2 + in, y + 17, hc, 3);
+    if (ok) snprintf(buf, sizeof(buf), "%d\xB0", ht);
+    else snprintf(buf, sizeof(buf), "--");
+    text(ctx, wx + (SIDE_W - text_width(buf, 3)) / 2 + in, y + 47, buf, 3, ok ? temp_color(ht) : th->dim);
+  }
+  for (int i = 1; i <= s_cfg.hours && s_cfg.hours > 1; i++) {
     int y = rows_top + (i - 1) * step + (step - 18) / 2;
     int ht = 0, hc = 0;
     bool ok = hour_at(i, &ht, &hc);
