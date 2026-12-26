@@ -20,7 +20,6 @@
 ## Pending
 
 - Decide whether to make the listing public, after giving Limmat time to reply. Then replace Coming soon on askmira.es with the store link.
-- Confirm the description on the dashboard is the current one (`docs/store/listing.md`).
 - Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
 - Real-watch check of the five layouts and their toggles.
 - Real-watch check of the clock effects and their speed, then pick the default.
