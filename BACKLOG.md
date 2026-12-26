@@ -6,6 +6,7 @@
 
 ## Done
 
+- [2026-12-26] Three layouts (Classic, Sun path, Ramp); Sky and Stack removed, saved settings fall back to Sun path. New row size setting (Standard, Tall, Big) and Bead dots toggle. Sunrise or sunset with the time left, coloured temperatures, review fixes. Not uploaded to the store.
 - [2026-12-26] 1.1.1 uploaded to the Hidden listing with the two-decimal rounding, new banner in place. Listed on askmira.es as Coming soon.
 - [2026-12-26] The phone's position is rounded to two decimals before it goes to Open-Meteo, still as 1.1.0.
 - [2026-12-26] Sun path is the default layout. New Battery saver animation option: only the digits that change move on a new minute. Store banner (Sun path and Sky), GIFs and screenshots redrawn with the current look; store credit line shortened.
@@ -21,7 +22,8 @@
 
 - Decide whether to make the listing public, after giving Limmat time to reply. Then replace Coming soon on askmira.es with the store link.
 - Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
-- Real-watch check of the five layouts and their toggles.
+- Real-watch check of the three layouts, the row sizes and Bead dots; then pick the defaults.
+- Redo the store listing text, banner, GIFs and screenshots, which still show five layouts, and upload under a new version.
 - Real-watch check of the clock effects and their speed, then pick the default.
 - Real-watch check of the new look: warm colours on the panel, the dithered sky, digit legibility, shading on Ramp bars and clouds.
 - Check the daytime and dusk sky dithering on the watch.

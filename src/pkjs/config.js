@@ -21,8 +21,8 @@ module.exports = [
     "items": [
       { "type": "heading", "defaultValue": "Look" },
       { "type": "select", "messageKey": "LAYOUT", "label": "Layout", "defaultValue": "1",
-        "options": [{ "label": "Classic", "value": "0" }, { "label": "Sun path", "value": "1" },
-          { "label": "Sky", "value": "2" }, { "label": "Ramp", "value": "3" }, { "label": "Stack", "value": "4" }] },
+        "options": [{ "label": "Classic", "value": "0" }, { "label": "Sun path", "value": "1" }, { "label": "Ramp", "value": "3" }] },
+      { "type": "toggle", "messageKey": "BEADS", "label": "Bead dots (bolder)", "defaultValue": false },
       { "type": "select", "messageKey": "THEME", "label": "Colour scheme", "defaultValue": "0", "options": THEMES },
       { "type": "select", "messageKey": "ACCENT", "label": "Accent", "defaultValue": "-1", "options": ACCENTS },
       { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
@@ -37,9 +37,10 @@ module.exports = [
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Content" },
-      { "type": "toggle", "messageKey": "SHOW_DATE", "label": "Date row (all layouts but Ramp)", "defaultValue": true },
-      { "type": "select", "messageKey": "SIDE", "label": "Weather side (Stack)", "defaultValue": "0",
-        "options": [{ "label": "Right", "value": "0" }, { "label": "Left", "value": "1" }] },
+      { "type": "toggle", "messageKey": "SHOW_DATE", "label": "Date row", "defaultValue": true },
+      { "type": "select", "messageKey": "TEXT_SIZE", "label": "Date and sunset row size", "defaultValue": "0",
+        "options": [{ "label": "Standard", "value": "0" }, { "label": "Tall", "value": "2" }, { "label": "Big", "value": "3" }] },
+      { "type": "text", "defaultValue": "Tall and Big leave out the time left until sunrise or sunset. Big also leaves out the week number, and shows an arrow for sunrise or sunset." },
       { "type": "toggle", "messageKey": "SHOW_WEEK", "label": "Week number", "defaultValue": true },
       { "type": "select", "messageKey": "HOURS", "label": "Forecast hours", "defaultValue": "3",
         "options": [{ "label": "1", "value": "1" }, { "label": "2", "value": "2" }, { "label": "3", "value": "3" }] },
@@ -51,7 +52,7 @@ module.exports = [
           { "label": "Battery", "value": "3" },
           { "label": "Heart rate", "value": "4" }
         ] },
-      { "type": "text", "defaultValue": "Classic, Ramp and Stack show this as a bottom row, and Off gives its space to the rest. In Sun path and Sky, steps, battery or heart rate replace the third forecast hour. Sky shows the next sunrise or sunset unless this is Off." }
+      { "type": "text", "defaultValue": "Classic and Ramp show this as a bottom row, and Off gives its space to the rest. In Sun path, steps, battery or heart rate replace the third forecast hour." }
     ]
   },
   {

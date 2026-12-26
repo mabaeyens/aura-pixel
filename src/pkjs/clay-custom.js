@@ -136,8 +136,8 @@ module.exports = function clayCustom() {
   var THEME_MONO = 5, THEME_PAPER = 6;
   var NIGHT = 0x80, TEMP_BIAS = 100, HOURLY = 8;
   var FRAMES = 28, BUILD_FRAMES = 8, SCROLL_FRAMES = 10, CLOCK_FRAMES = 10, FRAME_MS = 90;
-  var W = 200, H = 228, SKY_H = 88, SIDE_W = 72, ICON_W = 12, ICON_H = 9;
-  var LAYOUT_SUN = 1, LAYOUT_SKY = 2, LAYOUT_RAMP = 3, LAYOUT_STACK = 4;
+  var W = 200, H = 228, SKY_H = 88, ICON_W = 12, ICON_H = 9;
+  var LAYOUT_CLASSIC = 0, LAYOUT_SUN = 1, LAYOUT_RAMP = 3;
   var ROW_OFF = 0, ROW_SUN = 1, ROW_STEPS = 2, ROW_BATTERY = 3, ROW_HEART = 4;
   var FX_ASSEMBLE = 0, FX_DROP = 1, FX_ROLL = 2, FX_WIPE = 3, FX_MIX = 4, FX_BOARD = 5;
   var BOARD_FRAMES = 21;
@@ -148,23 +148,31 @@ module.exports = function clayCustom() {
 
   function div(a, b) { return (a / b) | 0; }   // C integer division
   function theme() { return THEMES[S.theme]; }
-  var UPTO = [-6, -1, 2, 5, 8, 11, 14, 17, 20, 23, 26, 30, 35];
+  var UPTO = [-6, -1, 2, 5, 8, 11, 14, 17, 20, 23, 26, 32, 36, 40];
   var RAMP = [0xAA00FF, 0xAA55FF, 0x5555FF, 0x0055FF, 0x00AAFF, 0x00FFFF, 0x00FFAA,
-              0x55FF55, 0xAAFF00, 0xFFFF00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xFF0000];
+              0x55FF55, 0xAAFF00, 0xFFFF00, 0xFFFF00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xFF0055];
   var PAPER_RAMP = [0xAA00FF, 0x5500AA, 0x0000AA, 0x0000FF, 0x0055AA, 0x005555, 0x005555,
-                    0x005500, 0x555500, 0xAA5500, 0xAA5500, 0xFF0000, 0xAA0000, 0x550000];
+                    0x005500, 0x555500, 0xAA5500, 0xAA5500, 0xFF0000, 0xAA0000, 0x550000, 0x550000];
   function rampColour(t) {
     var i = 0;
-    while (i < 13 && t >= UPTO[i]) { i++; }
+    while (i < 14 && t >= UPTO[i]) { i++; }
     return S.theme === 6 ? PAPER_RAMP[i] : RAMP[i];
   }
   function celsius(t) { return WX.fahrenheit ? div((t - 32) * 5, 9) : t; }
-  function tempColor(t) { return theme().temp ? theme().temp : rampColour(celsius(t)); }
+  function tempColor(t) {
+    if (theme().temp) { return theme().temp; }
+    var c = rampColour(celsius(t));
+    if (S.theme !== 0) { return c; }
+    if (c === 0xAA00FF) { return 0xAA55FF; }
+    if (c === 0xAA55FF) { return 0xAAAAFF; }
+    return c === 0x5555FF || c === 0x0055FF ? 0x55AAFF : c;
+  }
 
   function accent() {
     if (S.accent >= 0) { return ACCENT[S.accent]; }
-    var now = S.theme === 0 ? currentWeather() : null;
-    return now ? tempColor(now.temp) : theme().accent;
+    if (S.theme !== 0) { return theme().accent; }
+    var now = currentWeather();
+    return now ? tempColor(now.temp) : theme().dim;
   }
 
   function fill(x, y, w, h, c) {
@@ -187,17 +195,21 @@ module.exports = function clayCustom() {
 
   function textWidth(s, k) { return s.length * 6 * k - k; }
 
-  function text(x, y, s, k, c) {
-    for (var n = 0; n < s.length; n++, x += 6 * k) {
+  function textXY(x, y, s, kx, ky, c) {
+    for (var n = 0; n < s.length; n++, x += 6 * kx) {
       var g = FONT[s.charAt(n)];
       if (!g) { continue; }
       for (var row = 0; row < 7; row++) {
         for (var col = 0; col < 5; col++) {
-          if (g[row] & (16 >> col)) { fill(x + col * k, y + row * k, k, k, c); }
+          if (g[row] & (16 >> col)) { fill(x + col * kx, y + row * ky, kx, ky, c); }
         }
       }
     }
   }
+
+  function text(x, y, s, k, c) { textXY(x, y, s, k, k, c); }
+  function textKx() { return S.size === 3 ? 3 : 2; }
+  function textKy() { return S.size ? 3 : 2; }
 
   function textRight(right, y, s, k, c) { text(right - textWidth(s, k), y, s, k, c); }
 
@@ -219,6 +231,7 @@ module.exports = function clayCustom() {
   }
 
   function roundDot(x, y, w, h, c) {
+    if (S.beads && w === 5) { w = 6; }
     fill(x + 1, y, w - 2, h, c);
     fill(x, y + 1, w, h - 2, c);
   }
@@ -528,7 +541,7 @@ module.exports = function clayCustom() {
     return hourAt(0);
   }
 
-  function degrees(w) { return (w ? w.temp : '--') + '\u00b0'; }
+  function degrees(w) { return w ? '' + w.temp : '--'; }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -554,9 +567,11 @@ module.exports = function clayCustom() {
 
   function drawDate(y, colour, weekColour) {
     var off = slide(W, 0);
-    text(6 - off, y, dateText(), 2, colour);
-    var sky = S.layout === LAYOUT_SUN || S.layout === LAYOUT_SKY;
-    if (S.week) { textRight(W - 4 - off, y, weekText(), 2, sky ? theme().fg : weekColour); }
+    var kx = textKx(), ky = textKy();
+    if (S.size) { y = 4; }
+    textXY((S.size ? 4 : 6) - off, y, dateText(), kx, ky, colour);
+    var sky = S.layout === LAYOUT_SUN;
+    if (S.week && S.size !== 3) { textXY(W - 4 - off - textWidth(weekText(), kx), y, weekText(), kx, ky, sky ? theme().fg : weekColour); }
   }
 
   function rowContent() {
@@ -572,51 +587,72 @@ module.exports = function clayCustom() {
     return null;
   }
 
+  // ---- Time left to the next sunrise or sunset
+
+  function leftText() {
+    for (var i = 0; i < 4; i++) {
+      if (WX.sun[i] > NOW) {
+        var left = WX.sun[i] - NOW, h = div(left, 3600) % 100, m = div(left % 3600, 60);
+        return h ? h + 'H' + pad(m) : m + 'M';
+      }
+    }
+    return '';
+  }
+
+  function drawLeft(y, label, value) {
+    if (S.row !== ROW_SUN) { return; }
+    var rest = leftText();
+    var from = 6 + textWidth(label, 2), to = W - 4 - textWidth(value, 2);
+    var h = rest.indexOf('H');
+    if (h >= 0 && textWidth(rest, 2) > to - from - 8) { rest = rest.slice(0, h + 1); }
+    text(div(from + to - textWidth(rest, 2), 2) + slide(W, 0), y, rest, 2, theme().dim);
+  }
+
   // ---- Classic
 
   function drawWeather(top, height) {
     var now = currentWeather();
-    var code = now ? now.code : 0;
-    drawArt(4, top, div(W * 86, 200), height, code);
-
-    var left = 4 + div(W * 86, 200) + 6, right = W - 3;
+    if (now) { drawArt(4, top, 78, height, now.code); }
+    else {
+      fillRound(4, top, 78, height, 6, theme().panel);
+      text(4 + div(78 - textWidth('--', 3), 2), top + div(height - 21, 2), '--', 3, theme().dim);
+    }
     var buf = degrees(now);
-    var col = now ? tempColor(now.temp) : theme().dim;
-    var k = S.hours === 3 ? 4 : 5;
-    if (textWidth(buf, k) > right - left) { k = div(right - left + k, 6 * buf.length); }
-    var room = right - left - textWidth('NOW', 2) - 2;
-    if (now && S.hours === 3 && textWidth(buf, k) > room) { k = 3; }
-    if (now && k === 3 && textWidth(buf, k) > room) { buf = buf.slice(0, -1); }
-    if (textWidth(buf, k) <= room) { text(left, S.hours === 1 ? top + 2 : top + 2 + 7 * k - 14, 'NOW', 2, theme().dim); }
-    textRight(right, top + 2, buf, k, col);
+    var k = textWidth(buf, 4) > 70 ? 3 : 4;
+    text(88, top + 16, 'NOW', 2, theme().dim);
+    textRight(W - 3, top + 30 - 7 * k, buf, k, now ? tempColor(now.temp) : theme().dim);
+    var n = S.hours === 1 ? 1 : 2;
+    for (var i = 1; i <= n; i++) {
+      var w = hourAt(i);
+      var y = n === 1 ? top + height - 34 : i === 2 ? top + height - 23 : top + 30 + div(height - 74, 2);
+      var move = slide(W - 82, 2 * i);
+      text(89 + move, y + 7, i + 'H', 2, theme().dim);
+      if (w) { drawIcon(116 + move, y + 3, w.code, 2); }
+      textRight(W - 3 + move, y, degrees(w), 3, w ? tempColor(w.temp) : theme().dim);
+    }
+  }
 
-    var rowsTop = top + 7 * k + 3;
-    var step = div(top + height - rowsTop, S.hours);
-    if (S.hours === 1) {
-      var by = rowsTop - 1 + div(top + height - rowsTop - 45, 2);
-      var one = hourAt(1);
-      var slid = slide(W - left, 2);
-      text(left + slid, by, '1H', 2, theme().dim);
-      if (one) { drawIcon(left + slid, by + 18, one.code, 3); }
-      buf = one ? degrees(one) : '--';
-      var freeW = right - left - (one ? ICON_W * 3 + 4 : 0);
-      if (one && textWidth(buf, 3) > freeW) { buf = buf.slice(0, -1); }
-      var tk = textWidth(buf, 3) > freeW ? 2 : 3;
-      textRight(right + slid, by + 18 + div(27 - 7 * tk, 2), buf, tk, one ? tempColor(one.temp) : theme().dim);
+  function drawRow(y) {
+    var content = rowContent(), off = slide(W, 0), mark = markColour(currentWeather());
+    if (!S.size) {
+      text(6 + off, y, content[0], 2, mark);
+      textRight(W - 4 + off, y, content[1], 2, theme().fg);
+      drawLeft(y, content[0], content[1]);
       return;
     }
-    for (var n = 0; n < S.hours; n++) {
-      var y = rowsTop + n * step + div(step - 18, 2) + 1;
-      var h = hourAt(n + 1);
-      var move = slide(W - left, 2 + 2 * n);
-      text(left + move, y + 2, (n + 1) + 'H', 2, theme().dim);
-      if (h) {
-        drawIcon(left + 26 + move, y, h.code, 2);
-        textRight(right + move, y + 2, degrees(h), 2, tempColor(h.temp));
-      } else {
-        textRight(right + move, y + 2, '--', 2, theme().dim);
+    var kx = textKx();
+    if (S.size === 3 && S.row === ROW_SUN) {
+      var up = content[0].charAt(3) === 'R';
+      for (var i = 0; i < 4; i++) {
+        var half = up ? i : 3 - i;
+        fill(15 - half * 3 + off, y + (up ? 0 : 9) + i * 3, half * 6 + 3, 3, mark);
       }
+      fill(15 + off, y + (up ? 12 : 0), 3, 9, mark);
+      textXY(34 + off, y, content[1], 3, 3, theme().fg);
+      return;
     }
+    textXY(4 + off, y, content[0], 2, 3, mark);
+    textXY(W - 4 + off - textWidth(content[1], kx), y, content[1], kx, 3, theme().fg);
   }
 
   function drawClassic() {
@@ -625,17 +661,13 @@ module.exports = function clayCustom() {
     var clockY = date ? 31 : 4;
     var clockH = 11 * ph - 1;
     var weatherY = clockY + clockH + 7;
-    drawWeather(weatherY, (row ? H - 27 : H - 4) - weatherY);
-    if (row) {
-      var content = rowContent(), off = slide(W, 0);
-      text(6 + off, H - 18, content[0], 2, accent());
-      textRight(W - 4 + off, H - 18, content[1], 2, theme().fg);
-    }
+    drawWeather(weatherY, (row ? H - (S.size ? 32 : 27) : H - 4) - weatherY);
+    if (row) { drawRow(H - (S.size ? 25 : 18)); }
     if (date) { drawDate(6, theme().fg, accent()); }
     drawClock(clockY, 6, ph);
   }
 
-  // ---- Sun path, Sky and the forecast columns
+  // ---- Sun path and its forecast columns
 
   var TWILIGHT = 2400, ARC_RX = 76;
 
@@ -662,6 +694,9 @@ module.exports = function clayCustom() {
         px[y * W + x] = c[div(v, 16)];
       }
     }
+    if (S.date) { fill(0, 0, W, S.size ? 27 : 22, c[0]); }
+    var below = S.size ? 23 : 19;
+    fill(0, SKY_H - below, W, below, c[0]);
   }
 
   function inside(r, x, y) { return x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]; }
@@ -683,7 +718,7 @@ module.exports = function clayCustom() {
       for (i = 0; i < n; i++) {
         x = 3 + hash(i, 7) % (W - 8);
         y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
-        if ((S.date && y < 24) || y > SKY_H - 20 || inside(keep, x, y)) { continue; }
+        if ((S.date && y < (S.size ? 28 : 24)) || y > SKY_H - 20 || inside(keep, x, y)) { continue; }
         if (snow) { roundDot(x, y, 4, 4, 0xFFFFFF); }
         else { var rain = S.theme === THEME_PAPER ? 0x0000AA : th.water; fill(x + 2, y, 3, 3, rain); fill(x, y + 4, 3, 3, rain); }
       }
@@ -724,8 +759,9 @@ module.exports = function clayCustom() {
         if (night) {
           if (r2 <= 56 && (i - 4) * (i - 4) + (j + 3) * (j + 3) > 42) { fill(cx + i, cy + j, 1, 1, th.moon); }
         } else {
-          var ray = r2 >= 64 + pulse * 17 && r2 <= 110 + pulse * 26 && (i === 0 || j === 0 || Math.abs(i) === Math.abs(j));
-          if (r2 <= 36 || ray) { fill(cx + i, cy + j, 1, 1, th.sun); }
+          var small = S.date;
+          var ray = r2 >= (small ? 36 + pulse * 13 : 64 + pulse * 17) && r2 <= (small ? 50 + pulse * 15 : 110 + pulse * 26) && (i === 0 || j === 0 || Math.abs(i) === Math.abs(j));
+          if (r2 <= (small ? 20 : 36) || ray) { fill(cx + i, cy + j, 1, 1, th.sun); }
         }
       }
     }
@@ -739,13 +775,15 @@ module.exports = function clayCustom() {
   function drawSunPath() {
     var span = sunSpan(), now = currentWeather(), t = sceneFrame() < 0 ? 0 : sceneFrame(), th = theme();
     var date = S.date;
-    var base = 62, ry = date ? 36 : 52, k = date ? 4 : 5, iconK = date ? 2 : 3;
+    var tall = date && S.size;
+    var base = tall ? 63 : 62, ry = tall ? 31 : date ? 34 : 52, k = date ? 4 : 5, iconK = date ? 2 : 3;
     var buf = degrees(now);
-    var iconW = now ? ICON_W * iconK + 6 : 0;
+    var icon = now && category(now.code & ~NIGHT) !== CLEAR;   // the arc already shows a clear sky
+    var iconW = icon ? ICON_W * iconK + 6 : 0;
     if (iconW + textWidth(buf, k) > 112) {
       k--;
       iconK = 2;
-      iconW = now ? ICON_W * iconK + 6 : 0;
+      iconW = icon ? ICON_W * iconK + 6 : 0;
     }
     var x = div(W - iconW - textWidth(buf, k), 2);
     var y = base - 7 * k + 4;
@@ -760,7 +798,7 @@ module.exports = function clayCustom() {
       fill(p[0] - 1, p[1] - 1, 3, 3, (span && i <= share) ? (span.night ? th.moon : th.sun) : th.dim);
     }
 
-    if (now) { drawIcon(x, y + div(7 * k - ICON_H * iconK, 2), now.code, iconK); }
+    if (icon) { drawIcon(x, y + div(7 * k - ICON_H * iconK, 2), now.code, iconK); }
     text(x + iconW, y, buf, k, th.fg);
     if (th.festive && x >= 48 && (!span || share > 30)) { drawTree(34, base, t); }
 
@@ -768,9 +806,13 @@ module.exports = function clayCustom() {
       p = arcPoint(share, base, ry);
       drawBody(p[0], p[1], span.night, t);
     }
-    text(4, SKY_H - 16, span ? formatClock(span.from) : '--', 2, th.fg);
-    textRight(W - 4, SKY_H - 16, span ? formatClock(span.to) : '--', 2, th.fg);
-    fill(0, SKY_H, W, 4, markColour(now));
+    var kx = textKx(), ky = textKy(), ty = SKY_H - (S.size ? 21 : 16);
+    var from = span ? formatClock(span.from) : '--', to = span ? formatClock(span.to) : '--';
+    textXY(4, ty, from, kx, ky, th.fg);
+    textXY(W - 4 - textWidth(to, kx), ty, to, kx, ky, th.fg);
+    var rest = span && !S.size ? leftText() : '';
+    text(div(W - textWidth(rest, 2), 2), SKY_H - 16, rest, 2, th.dim);
+    fill(0, SKY_H, W, 4, S.accent >= 0 ? accent() : now ? tempColor(now.temp) : th.rule);
   }
 
   function columnValue(x, width, dy, s, k, colour) {
@@ -795,7 +837,7 @@ module.exports = function clayCustom() {
       x = 4 + div(cw - lead - textWidth(buf, big), 2);
       text(x, 194 + dy, '1H', 2, th.dim);
       if (one) { drawIcon(x + textWidth('1H', 2) + 10, 188 + dy, one.code, 3); }
-      text(x + lead, 202 - div(7 * big, 2) + dy, buf, big, th.fg);
+      text(x + lead, 202 - div(7 * big, 2) + dy, buf, big, one ? tempColor(one.temp) : th.dim);
       return;
     }
     var k = 3;
@@ -803,7 +845,6 @@ module.exports = function clayCustom() {
       var w = hourAt(j + 1);
       if (textWidth(w ? degrees(w) : '--', 3) > cw) { k = 2; }
     }
-    if (extra && textWidth(rowContent()[1], 3) > cw) { k = 2; }
     for (var i = 0; i < hours; i++) {
       x = 4 + i * (cw + 3);
       dy = slide(60, 2 * i);
@@ -813,7 +854,7 @@ module.exports = function clayCustom() {
       var hx = x + div(cw - (textWidth(buf, 2) + 6 + ICON_W * 2), 2);
       text(hx, 182 + dy, buf, 2, th.dim);
       if (h) { drawIcon(hx + textWidth(buf, 2) + 6, 180 + dy, h.code, 2); }
-      columnValue(x, cw, dy, h ? degrees(h) : '--', k, th.fg);
+      columnValue(x, cw, dy, degrees(h), k, h ? tempColor(h.temp) : th.dim);
     }
     if (!extra) { return; }
     x = 4 + hours * (cw + 3);
@@ -822,42 +863,12 @@ module.exports = function clayCustom() {
     var label = content[0] === 'BATTERY' ? 'BATT' : content[0];
     fill(x, 171 + dy, cw, 4, accent());
     text(x + div(cw - textWidth(label, 2), 2), 182 + dy, label, 2, th.dim);
-    columnValue(x, cw, dy, content[1], k, th.fg);
+    columnValue(x, cw, dy, content[1], textWidth(content[1], k) > cw ? 2 : k, th.fg);
   }
 
   function drawSun() {
     drawSunPath();
     if (S.date) { drawDate(6, theme().fg, accent()); }
-    drawColumns();
-    drawClock(99, 6, 6);
-  }
-
-  function drawSky() {
-    var now = currentWeather(), code = now ? now.code : 0;
-    var date = S.date, anim = sceneFrame() < 0 ? 0 : sceneFrame(), th = theme();
-    skyColour(sunSpan());
-
-    var pitch = date ? 6 : 7;
-    drawWeatherDots(W - ART_N * pitch - 1, date ? 21 : 6, pitch, code);
-
-    if (date) { drawDate(6, th.fg, accent()); }
-
-    var buf = degrees(now);
-    var row = S.row !== ROW_OFF;
-    var k = row ? 6 : 8;
-    while (k > 3 && textWidth(buf, k) > (date ? 104 : 96)) { k--; }
-    var head = date ? 22 : 2;
-    text(6, row ? (date ? 24 : 12) : head + div(SKY_H - head - 7 * k, 2), buf, k, th.fg);
-
-    if (S.row !== ROW_OFF) {
-      for (var i = 0; i < 4; i++) {
-        if (WX.sun[i] > NOW) {
-          text(6, SKY_H - 18, ((i & 1) ? 'SET ' : 'RISE ') + formatClock(WX.sun[i]), 2, th.fg);
-          break;
-        }
-      }
-    }
-    fill(0, SKY_H, W, 4, markColour(now));
     drawColumns();
     drawClock(99, 6, 6);
   }
@@ -877,13 +888,13 @@ module.exports = function clayCustom() {
     var span = hi - lo < 8 ? 8 : hi - lo;
     var mark = markColour(at[0]);
 
-    var off = slide(W, 0);
-    drawDate(90, th.fg, mark);
+    if (S.date) { drawDate(6, th.fg, accent()); }
 
-    var row = S.row !== ROW_OFF;
-    var base = row ? 189 : 208, least = row ? 18 : 24, range = row ? 26 : 38;
+    var row = S.row !== ROW_OFF, date = S.date;
+    var raised = row && S.size;
+    var base = raised ? 183 : row ? 189 : 208;
+    var least = raised ? 14 : date ? (row ? 16 : 24) : (row ? 22 : 28), range = raised ? 20 : date ? (row ? 22 : 38) : (row ? 30 : 42);
     var cw = div(W - 4, n);
-    var bare = at.some(function (w) { return w && textWidth(degrees(w), 2) > cw - 8; });
     for (i = 0; i < n; i++) {
       var w = at[i];
       var mid = 2 + i * cw + div(cw, 2);
@@ -891,95 +902,21 @@ module.exports = function clayCustom() {
       height -= slide(height, 2 * i);
       var top = base - height;
       if (w) { drawIcon(mid - ICON_W, top - 40, w.code, 2); }
-      var buf = w ? (bare ? '' + w.temp : degrees(w)) : '--';
-      text(mid - div(textWidth(buf, 2), 2), top - 18, buf, 2, th.fg);
-      var cells = n === 2 ? 8 : div(cw - 4, 6), bx = mid - cells * 3, rows = div(height + 3, 6);
+      var buf = degrees(w);
+      text(mid - div(textWidth(buf, 2), 2), top - 18, buf, 2, w ? tempColor(w.temp) : th.dim);
+      var cells = n === 2 ? 8 : div(cw - 4, 6), bx = mid - cells * 3, rows = div(height + 1, 6);
       for (var y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
-        var dot = !w ? th.rule : S.theme === THEME_MONO ? th.temp : rampColour(celsius(w.temp) - 2 * (rows - 1 - r));
+        var dot = !w ? th.rule : S.theme === THEME_MONO ? th.temp
+          : rampColour(celsius(w.temp) - (rows - 1 - r < 3 ? 2 * (rows - 1 - r) : 6));
+        if (w && r === rows - 1) { dot = tempColor(w.temp); }
         for (var col = 0; col < cells; col++) { roundDot(bx + col * 6, y, 5, 5, dot); }
       }
       buf = i ? i + 'H' : 'NOW';
       text(mid - div(textWidth(buf, 2), 2), base + 3, buf, 2, th.dim);
     }
 
-    if (row) {
-      fill(4, 208, W - 8, 1, th.rule);
-      var content = rowContent();
-      text(6 + off, 212, content[0], 2, mark);
-      textRight(W - 4 + off, 212, content[1], 2, th.fg);
-    }
-    drawClock(5, 6, 7);
-  }
-
-  // ---- Stack
-
-  function drawStack() {
-    var th = theme(), now = currentWeather(), mark = markColour(now);
-    var date = S.date, row = S.row !== ROW_OFF, left = S.side === 1;
-    var wx = left ? 4 : W - 4 - SIDE_W;
-    var cx = left ? W - 109 : 4;
-    var off = slide(W, 0);
-    if (date) { drawDate(6, th.fg, accent()); }
-
-    var top = date ? 28 : 4, bottom = row ? 200 : 226;
-    var ph = div(bottom - top - 6, 22);
-    var y2 = bottom - (11 * ph - 1);
-
-    var artH = 68 + div(bottom - top - 172, 2);
-    drawArt(wx, top, SIDE_W, artH, now ? now.code : 0);
-    var buf = degrees(now);
-    var ty = top + artH + 6;
-    textRight(wx + SIDE_W, ty, buf, 3, mark);
-    var bare = false;
-    for (var j = 1; j <= S.hours; j++) {
-      var w = hourAt(j);
-      if (w && textWidth(degrees(w), 2) > SIDE_W - 34) { bare = true; }
-    }
-    var rowsTop = ty + 26;
-    var step = div(bottom - rowsTop, S.hours > 1 ? S.hours : 2);
-    if (S.hours === 1) {
-      var by = ty + 21 + div(bottom - ty - 21 - 68, 2);
-      var one = hourAt(1);
-      var slid = (left ? -1 : 1) * slide(SIDE_W + 8, 2);
-      text(wx + div(SIDE_W - textWidth('1H', 2), 2) + slid, by, '1H', 2, th.dim);
-      if (one) { drawIcon(wx + div(SIDE_W - ICON_W * 3, 2) + slid, by + 17, one.code, 3); }
-      buf = one ? degrees(one) : '--';
-      text(wx + div(SIDE_W - textWidth(buf, 3), 2) + slid, by + 47, buf, 3, one ? tempColor(one.temp) : th.dim);
-    }
-    for (var i = 1; i <= S.hours && S.hours > 1; i++) {
-      var y = rowsTop + (i - 1) * step + div(step - 18, 2);
-      var h = hourAt(i);
-      var move = (left ? -1 : 1) * slide(SIDE_W + 8, 2 * i);
-      fill(wx + move, y, 4, 18, h ? tempColor(h.temp) : th.rule);
-      if (h) {
-        drawIcon(wx + 8 + move, y, h.code, 2);
-        buf = bare ? '' + h.temp : degrees(h);
-      } else {
-        buf = '--';
-      }
-      textRight(wx + SIDE_W + move, y + 2, buf, 2, th.fg);
-    }
-
-    if (row) {
-      fill(4, 204, W - 7, 3, mark);
-      var content = rowContent();
-      text(6 + off, 212, content[0], 2, th.dim);
-      textRight(W - 4 + off, 212, content[1], 2, th.fg);
-    }
-
-    function fourDigits(when) {
-      var d = new Date(when * 1000), hr = d.getHours(), m = d.getMinutes();
-      if (!S.h24) { hr %= 12; if (hr === 0) { hr = 12; } }
-      return [div(hr, 10), hr % 10, div(m, 10), m % 10];
-    }
-    var digits = fourDigits(NOW), old = fourDigits(NOW - 60);
-    var min = new Date(NOW * 1000).getMinutes();
-    var changed = [min === 0, min === 0, min % 10 === 0, true];
-    for (var n = 0; n < 4; n++) {
-      drawDigit(digits[n], old[n], cx + (n % 2) * 57, n < 2 ? top : y2, 7, ph,
-                buildAll || changed[n] ? frame : -1, n, n < 2 || !now ? th.fg : mark);
-    }
-    wipeBar(cx, 105, top, bottom - top, mark);
+    if (row) { drawRow(S.size ? 205 : 212); }
+    drawClock(date ? 28 : 5, 6, date ? 7 : 8);
   }
 
   // One screen. `state` = { settings, weather, now, frame, buildAll, time, prev }.
@@ -994,9 +931,7 @@ module.exports = function clayCustom() {
     sPrev = state.prev;
     fill(0, 0, W, H, theme().bg);
     if (S.layout === LAYOUT_SUN) { drawSun(); }
-    else if (S.layout === LAYOUT_SKY) { drawSky(); }
     else if (S.layout === LAYOUT_RAMP) { drawRamp(); }
-    else if (S.layout === LAYOUT_STACK) { drawStack(); }
     else { drawClassic(); }
     return px;
   }
@@ -1045,6 +980,9 @@ module.exports = function clayCustom() {
     var parent = head ? head.parentNode : document.body;
     parent.insertBefore(box, head ? head.nextSibling : parent.firstChild);
 
+    var saved = clayConfig.getItemByMessageKey('LAYOUT');
+    if (saved && (+saved.get() === 2 || +saved.get() === 4)) { saved.set('1'); }
+
     var context = canvas.getContext && canvas.getContext('2d');
     var timer = null;
     var h24 = !/AM|PM/i.test(new Date(2000, 0, 1, 15).toLocaleTimeString());
@@ -1058,7 +996,7 @@ module.exports = function clayCustom() {
     function settings() {
       return { animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
                theme: value('THEME', 0), accent: value('ACCENT', -1), week: value('SHOW_WEEK', 1),
-               date: value('SHOW_DATE', 1), layout: value('LAYOUT', 1), side: value('SIDE', 0),
+               date: value('SHOW_DATE', 1), layout: value('LAYOUT', 1), size: value('TEXT_SIZE', 0), beads: value('BEADS', 0),
                clockfx: value('CLOCK_FX', 0), h24: h24 };
     }
 
@@ -1101,7 +1039,7 @@ module.exports = function clayCustom() {
     }
 
     canvas.onclick = play;
-    ['THEME', 'ACCENT', 'SHOW_DATE', 'SHOW_WEEK', 'SIDE', 'HOURS', 'ROW', 'UNITS'].forEach(function (key) {
+    ['THEME', 'ACCENT', 'SHOW_DATE', 'SHOW_WEEK', 'TEXT_SIZE', 'BEADS', 'HOURS', 'ROW', 'UNITS'].forEach(function (key) {
       var item = clayConfig.getItemByMessageKey(key);
       if (item) { item.on('change', function () { stop(); paint(-1); }); }
     });

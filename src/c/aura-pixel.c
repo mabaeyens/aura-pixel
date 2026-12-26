@@ -8,7 +8,9 @@
 
 // ---- Settings ----------------------------------------------------------------
 
-enum { LAYOUT_CLASSIC, LAYOUT_SUN, LAYOUT_SKY, LAYOUT_RAMP, LAYOUT_STACK };
+// 2 and 4 were the Sky and Stack layouts; saved settings may still hold them.
+enum { TEXT_STANDARD = 0, TEXT_TALL = 2, TEXT_BIG = 3 };
+enum { LAYOUT_CLASSIC = 0, LAYOUT_SUN = 1, LAYOUT_RAMP = 3 };
 enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART };
 enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_BOARD };
 
@@ -19,10 +21,11 @@ typedef struct {
   uint8_t theme;     // index into THEMES
   int8_t accent;     // index into ACCENTS, -1 = the scheme's own
   uint8_t week;      // 1 shows the week number
-  uint8_t date;      // 1 shows the date row (Ramp always does)
+  uint8_t date;      // 1 shows the date row
   uint8_t layout;    // LAYOUT_*
-  uint8_t side;      // Stack: 0 weather on the right, 1 on the left
+  uint8_t text_size; // date and bottom rows: TEXT_STANDARD, TEXT_TALL or TEXT_BIG
   uint8_t clockfx;   // FX_*
+  uint8_t beads;     // 1 makes the 5 px dots 6 px wide, so they touch sideways
 } Settings;
 
 // ---- Weather -----------------------------------------------------------------
@@ -44,7 +47,7 @@ typedef struct {
 #define PKEY_SETTINGS 1
 #define PKEY_WEATHER  2
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .week = 1, .date = 1, .layout = LAYOUT_SUN, .side = 0, .clockfx = FX_ASSEMBLE };
+static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .week = 1, .date = 1, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE };
 static Weather s_wx;
 
 // ---- Colour schemes ----------------------------------------------------------
@@ -78,20 +81,29 @@ static const Theme *theme(void) { return &THEMES[s_cfg.theme]; }
 // Aura's temperature ramp in about 3 degree steps (see docs/PALETTE.md), with a
 // darker set for the white Paper scheme.
 static uint32_t ramp_color(int t) {   // Celsius
-  static const int8_t UPTO[] = { -6, -1, 2, 5, 8, 11, 14, 17, 20, 23, 26, 30, 35 };
+  static const int8_t UPTO[] = { -6, -1, 2, 5, 8, 11, 14, 17, 20, 23, 26, 32, 36, 40 };
   static const uint32_t C[] = { 0xAA00FF, 0xAA55FF, 0x5555FF, 0x0055FF, 0x00AAFF, 0x00FFFF, 0x00FFAA,
-                                0x55FF55, 0xAAFF00, 0xFFFF00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xFF0000 };
+                                0x55FF55, 0xAAFF00, 0xFFFF00, 0xFFFF00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xFF0055 };
   static const uint32_t PAPER[] = { 0xAA00FF, 0x5500AA, 0x0000AA, 0x0000FF, 0x0055AA, 0x005555, 0x005555,
-                                    0x005500, 0x555500, 0xAA5500, 0xAA5500, 0xFF0000, 0xAA0000, 0x550000 };
+                                    0x005500, 0x555500, 0xAA5500, 0xAA5500, 0xFF0000, 0xAA0000, 0x550000, 0x550000 };
   int i = 0;
-  while (i < 13 && t >= UPTO[i]) i++;
+  while (i < 14 && t >= UPTO[i]) i++;
   return s_cfg.theme == 6 ? PAPER[i] : C[i];
 }
 
 static int celsius(int t) { return s_wx.fahrenheit ? (t - 32) * 5 / 9 : t; }
 
 static uint32_t temp_color(int t) {
-  return theme()->temp ? theme()->temp : ramp_color(celsius(t));
+  if (theme()->temp) return theme()->temp;
+  uint32_t c = ramp_color(celsius(t));
+  if (s_cfg.theme != 0) return c;
+  // the darkest steps are hard to read on black, so numbers use lighter ones
+  switch (c) {
+    case 0xAA00FF: return 0xAA55FF;
+    case 0xAA55FF: return 0xAAAAFF;
+    case 0x5555FF: case 0x0055FF: return 0x55AAFF;
+    default: return c;
+  }
 }
 
 static bool current_weather(int *temp, int *code);
@@ -100,8 +112,8 @@ static bool current_weather(int *temp, int *code);
 static uint32_t accent(void) {
   if (s_cfg.accent >= 0) return ACCENTS[s_cfg.accent];
   int temp, code;
-  if (s_cfg.theme == 0 && current_weather(&temp, &code)) return temp_color(temp);
-  return theme()->accent;
+  if (s_cfg.theme != 0) return theme()->accent;
+  return current_weather(&temp, &code) ? temp_color(temp) : theme()->dim;
 }
 
 // ---- State -------------------------------------------------------------------
@@ -133,19 +145,23 @@ static void fill(GContext *ctx, int x, int y, int w, int h, uint32_t c) {
 
 static int text_width(const char *s, int k) { return (int)strlen(s) * 6 * k - k; }
 
-static void text(GContext *ctx, int x, int y, const char *s, int k, uint32_t c) {
+static void text_xy(GContext *ctx, int x, int y, const char *s, int kx, int ky, uint32_t c) {
   graphics_context_set_fill_color(ctx, GColorFromHEX(c));
-  for (; *s; s++, x += 6 * k) {
+  for (; *s; s++, x += 6 * kx) {
     const uint8_t *g = glyph(*s);
     if (!g) continue;
     for (int row = 0; row < 7; row++) {
       for (int col = 0; col < 5; col++) {
         if (g[row] & (16 >> col)) {
-          graphics_fill_rect(ctx, GRect(x + col * k, y + row * k, k, k), 0, GCornerNone);
+          graphics_fill_rect(ctx, GRect(x + col * kx, y + row * ky, kx, ky), 0, GCornerNone);
         }
       }
     }
   }
+}
+
+static void text(GContext *ctx, int x, int y, const char *s, int k, uint32_t c) {
+  text_xy(ctx, x, y, s, k, k, c);
 }
 
 static void text_right(GContext *ctx, int right, int y, const char *s, int k, uint32_t c) {
@@ -178,6 +194,7 @@ static int clock_fx(void) {
 }
 
 static void round_dot(GContext *ctx, int x, int y, int w, int h, uint32_t c) {
+  if (s_cfg.beads && w == 5) w = 6;
   fill(ctx, x + 1, y, w - 2, h, c);
   fill(ctx, x, y + 1, w, h - 2, c);
 }
@@ -522,63 +539,57 @@ static bool hour_at(int ahead, int *temp, int *code) {
 }
 
 static void draw_weather(GContext *ctx, int w, int top, int height) {
-  int now_temp = s_wx.temp, now_code = s_wx.code;
-  bool have = s_wx.fetched && time(NULL) - s_wx.fetched < 3600;
-  if (!have) have = hour_at(0, &now_temp, &now_code);
-
-  draw_art(ctx, GRect(4, top, w * 86 / 200, height), now_code);
-
-  int left = 4 + w * 86 / 200 + 6, right = w - 3;
+  int now = 0, code = 0;
+  bool have = current_weather(&now, &code);
+  if (have) {
+    draw_art(ctx, GRect(4, top, 78, height), code);
+  } else {
+    graphics_context_set_fill_color(ctx, GColorFromHEX(theme()->panel));
+    graphics_fill_rect(ctx, GRect(4, top, 78, height), 6, GCornersAll);
+    text(ctx, 4 + (78 - text_width("--", 3)) / 2, top + (height - 21) / 2, "--", 3, theme()->dim);
+  }
   char buf[8];
-  if (have) snprintf(buf, sizeof(buf), "%d\xB0", now_temp);
-  else snprintf(buf, sizeof(buf), "--\xB0");
-  uint32_t col = have ? temp_color(now_temp) : theme()->dim;
-  // Fewer forecast rows leave room for a larger current temperature.
-  int k = (s_cfg.hours == 3) ? 4 : 5;
-  if (text_width(buf, k) > right - left) k = (right - left + k) / (6 * (int)strlen(buf));
-  // "NOW" is as large as the hour labels. At the small size a long temperature
-  // such as -12 gives up its degree sign to make room; larger temperatures
-  // (fewer forecast rows) simply go without the label.
-  int room = right - left - text_width("NOW", 2) - 2;
-  if (have && s_cfg.hours == 3 && text_width(buf, k) > room) k = 3;
-  if (have && k == 3 && text_width(buf, k) > room) buf[strlen(buf) - 1] = '\0';
-  if (text_width(buf, k) <= room) text(ctx, left, s_cfg.hours == 1 ? top + 2 : top + 2 + 7 * k - 14, "NOW", 2, theme()->dim);
-  text_right(ctx, right, top + 2, buf, k, col);
-
-  int rows_top = top + 7 * k + 3;
-  int rows_h = top + height - rows_top;
-  int step = rows_h / s_cfg.hours;
-  if (s_cfg.hours == 1) {
-    // A single hour gets a block of its own: label, then a large icon and temperature.
-    int y = rows_top - 1 + (rows_h - 45) / 2;
-    int temp = 0, code = 0;
-    bool ok = hour_at(1, &temp, &code);
-    int in = slide(w - left, 2);
-    text(ctx, left + in, y, "1H", 2, theme()->dim);
-    if (ok) draw_icon(ctx, left + in, y + 18, code, 3);
-    if (ok) snprintf(buf, sizeof(buf), "%d\xB0", temp);
+  if (have) snprintf(buf, sizeof(buf), "%d", now); else snprintf(buf, sizeof(buf), "--");
+  int k = text_width(buf, 4) > 70 ? 3 : 4;
+  text(ctx, 88, top + 16, "NOW", 2, theme()->dim);
+  text_right(ctx, w - 3, top + 30 - 7 * k, buf, k, have ? temp_color(now) : theme()->dim);
+  int n = s_cfg.hours == 1 ? 1 : 2;
+  for (int i = 1; i <= n; i++) {
+    int t = 0, c = 0;
+    bool ok = hour_at(i, &t, &c);
+    int y = n == 1 ? top + height - 34 : i == 2 ? top + height - 23 : top + 30 + (height - 74) / 2;
+    int move = slide(w - 82, 2 * i);
+    snprintf(buf, sizeof(buf), "%dH", i);
+    text(ctx, 89 + move, y + 7, buf, 2, theme()->dim);
+    if (ok) { draw_icon(ctx, 116 + move, y + 3, c, 2); snprintf(buf, sizeof(buf), "%d", t); }
     else snprintf(buf, sizeof(buf), "--");
-    int free_w = right - left - (ok ? ICON_W * 3 + 4 : 0);
-    if (ok && text_width(buf, 3) > free_w) buf[strlen(buf) - 1] = '\0';
-    int tk = text_width(buf, 3) > free_w ? 2 : 3;
-    text_right(ctx, right + in, y + 18 + (27 - 7 * tk) / 2, buf, tk, ok ? temp_color(temp) : theme()->dim);
-    return;
+    text_right(ctx, w - 3 + move, y, buf, 3, ok ? temp_color(t) : theme()->dim);
   }
-  for (int n = 0; n < s_cfg.hours; n++) {
-    int y = rows_top + n * step + (step - 18) / 2 + 1;
-    int temp = 0, code = 0;
-    bool ok = hour_at(n + 1, &temp, &code);
-    snprintf(buf, sizeof(buf), "%dH", n + 1);
-    int in = slide(w - left, 2 + 2 * n);
-    text(ctx, left + in, y + 2, buf, 2, theme()->dim);
-    if (ok) {
-      draw_icon(ctx, left + 26 + in, y, code, 2);
-      snprintf(buf, sizeof(buf), "%d\xB0", temp);
-      text_right(ctx, right + in, y + 2, buf, 2, temp_color(temp));
-    } else {
-      text_right(ctx, right + in, y + 2, "--", 2, theme()->dim);
-    }
-  }
+}
+
+static bool current_weather(int *temp, int *code);
+static uint32_t weather_accent(bool have, int temp);
+static bool next_sun(int32_t *when, bool *rising);
+static int scroll_offset(int w);
+
+// ---- Time left to the next sunrise or sunset ---------------------------------
+
+static void left_text(char *out, size_t size) {
+  int32_t when; bool rising;
+  out[0] = '\0';
+  if (!next_sun(&when, &rising)) return;
+  int s = when - time(NULL), h = s / 3600 % 100, m = s % 3600 / 60;
+  if (h) snprintf(out, size, "%dH%02d", h, m); else snprintf(out, size, "%dM", m);
+}
+// Time left, between the label and the time; hours only if that is all that fits.
+static void draw_left(GContext *ctx, int w, int y, const char *label, const char *value) {
+  if (s_cfg.row != ROW_SUN) return;
+  char rest[12];
+  left_text(rest, sizeof(rest));
+  int from = 6 + text_width(label, 2), to = w - 4 - text_width(value, 2);
+  char *h = strchr(rest, 'H');
+  if (h && text_width(rest, 2) > to - from - 8) h[1] = '\0';
+  text(ctx, (from + to - text_width(rest, 2)) / 2 + scroll_offset(w), y, rest, 2, theme()->dim);
 }
 
 // ---- Date row and bottom row -------------------------------------------------
@@ -589,6 +600,9 @@ static int scroll_offset(int w) { return slide(w, 0); }
 static void upcase(char *s) {
   for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s -= 32;
 }
+
+static int text_kx(void) { return s_cfg.text_size == TEXT_BIG ? 3 : 2; }
+static int text_ky(void) { return s_cfg.text_size ? 3 : 2; }
 
 static void draw_date(GContext *ctx, int w, struct tm *t) {
   char day[4], mon[4], date[16], week[6], num[3];
@@ -601,9 +615,14 @@ static void draw_date(GContext *ctx, int w, struct tm *t) {
   snprintf(week, sizeof(week), "W%s", num);
 
   int off = scroll_offset(w);
-  text(ctx, 6 - off, 6, date, 2, theme()->fg);
-  bool sky = s_cfg.layout == LAYOUT_SUN || s_cfg.layout == LAYOUT_SKY;
-  if (s_cfg.week) text_right(ctx, w - 4 - off, 6, week, 2, sky ? theme()->fg : accent());
+  int kx = text_kx(), ky = text_ky();
+  int x = s_cfg.text_size ? 4 : 6, y = s_cfg.text_size ? 4 : 6;
+  text_xy(ctx, x - off, y, date, kx, ky, theme()->fg);
+  bool sky = s_cfg.layout == LAYOUT_SUN;
+  // the biggest date takes the whole width
+  if (s_cfg.week && s_cfg.text_size != TEXT_BIG) {
+    text_xy(ctx, w - 4 - off - text_width(week, kx), y, week, kx, ky, sky ? theme()->fg : accent());
+  }
 }
 
 static void format_clock(time_t when, char *out, size_t size) {
@@ -657,11 +676,32 @@ static void draw_row(GContext *ctx, int w, int y) {
   char label[10], value[12];
   if (!row_content(label, sizeof(label), value, sizeof(value))) return;
   int off = scroll_offset(w);
-  text(ctx, 6 + off, y, label, 2, accent());
-  text_right(ctx, w - 4 + off, y, value, 2, theme()->fg);
-}
+  int ft = 0, fc = 0;
+  bool fh = current_weather(&ft, &fc);
+  uint32_t mark = weather_accent(fh, ft);
 
-static void format_clock(time_t when, char *out, size_t size);
+  if (!s_cfg.text_size) {
+    text(ctx, 6 + off, y, label, 2, mark);
+    text_right(ctx, w - 4 + off, y, value, 2, theme()->fg);
+    draw_left(ctx, w, y, label, value);
+    return;
+  }
+  // the taller sizes have no room for the time left
+  int kx = text_kx();
+  if (s_cfg.text_size == TEXT_BIG && s_cfg.row == ROW_SUN) {
+    // an arrow stands for the word: down for sunset, up for sunrise
+    bool up = label[3] == 'R';
+    for (int i = 0; i < 4; i++) {
+      int half = up ? i : 3 - i;
+      fill(ctx, 15 - half * 3 + off, y + (up ? 0 : 9) + i * 3, half * 6 + 3, 3, mark);
+    }
+    fill(ctx, 15 + off, y + (up ? 12 : 0), 3, 9, mark);
+    text_xy(ctx, 34 + off, y, value, 3, 3, theme()->fg);
+    return;
+  }
+  text_xy(ctx, 4 + off, y, label, 2, 3, mark);
+  text_xy(ctx, w - 4 + off - text_width(value, kx), y, value, kx, 3, theme()->fg);
+}
 
 // ---- Sun path ----------------------------------------------------------------
 
@@ -725,6 +765,10 @@ static void draw_sky_colour(GContext *ctx, int w, Span span, int32_t now) {
     }
   }
   graphics_release_frame_buffer(ctx, fb);
+  // flat bands behind the small text, in the darkest colour of this sky
+  if (s_cfg.date) fill(ctx, 0, 0, w, s_cfg.text_size ? 27 : 22, c[0]);
+  int below = s_cfg.text_size ? 23 : 19;
+  fill(ctx, 0, SKY_H - below, w, below, c[0]);
 }
 
 // Stars, rain, snow and fog across the whole sky. `t` is the animation step.
@@ -750,7 +794,7 @@ static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t, 
     for (int i = 0; i < n; i++) {
       int x = 3 + hash(i, 7) % (w - 8);
       int y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
-      if ((s_cfg.date && y < 24) || y > SKY_H - 20 || inside(keep, x, y)) continue;
+      if ((s_cfg.date && y < (s_cfg.text_size ? 28 : 24)) || y > SKY_H - 20 || inside(keep, x, y)) continue;
       if (snow) {
         round_dot(ctx, x, y, 4, 4, 0xFFFFFF);
       } else {
@@ -795,11 +839,13 @@ static void draw_body(GContext *ctx, int cx, int cy, bool night, int t) {
   for (int j = -12; j <= 12; j++) {
     for (int i = -12; i <= 12; i++) {
       int r2 = i * i + j * j;
+      // with the date row on, a smaller sun stays clear of the date and the temperature
+      bool small = s_cfg.date;
       if (night) {
         if (r2 <= 56 && (i - 4) * (i - 4) + (j + 3) * (j + 3) > 42) fill(ctx, cx + i, cy + j, 1, 1, th->moon);
       } else {
-        bool disc = r2 <= 36;
-        bool ray = r2 >= 64 + pulse * 17 && r2 <= 110 + pulse * 26 && (i == 0 || j == 0 || abs(i) == abs(j));
+        bool disc = r2 <= (small ? 20 : 36);
+        bool ray = r2 >= (small ? 36 + pulse * 13 : 64 + pulse * 17) && r2 <= (small ? 50 + pulse * 15 : 110 + pulse * 26) && (i == 0 || j == 0 || abs(i) == abs(j));
         if (disc || ray) fill(ctx, cx + i, cy + j, 1, 1, th->sun);
       }
     }
@@ -816,16 +862,18 @@ static void draw_sun_path(GContext *ctx, int w) {
 
   // Without the date row the arc, the icon and the temperature all grow.
   bool date = s_cfg.date;
-  int base = 62, ry = date ? 36 : 52, k = date ? 4 : 5, icon_k = date ? 2 : 3;
+  bool tall = date && s_cfg.text_size;
+  int base = tall ? 63 : 62, ry = tall ? 31 : date ? 34 : 52, k = date ? 4 : 5, icon_k = date ? 2 : 3;
 
   char buf[8];
-  if (have) snprintf(buf, sizeof(buf), "%d\xB0", temp);
-  else snprintf(buf, sizeof(buf), "--\xB0");
-  int icon_w = have ? ICON_W * icon_k + 6 : 0;
+  if (have) snprintf(buf, sizeof(buf), "%d", temp);
+  else snprintf(buf, sizeof(buf), "--");
+  bool icon = have && wx_category(code & ~NIGHT_BIT) != WX_CLEAR;   // the arc already shows a clear sky
+  int icon_w = icon ? ICON_W * icon_k + 6 : 0;
   if (icon_w + text_width(buf, k) > 112) {
     k--;
     icon_k = 2;
-    icon_w = have ? ICON_W * icon_k + 6 : 0;
+    icon_w = icon ? ICON_W * icon_k + 6 : 0;
   }
   int x = (w - icon_w - text_width(buf, k)) / 2;
   int y = base - 7 * k + 4;
@@ -841,7 +889,7 @@ static void draw_sun_path(GContext *ctx, int w) {
     fill(ctx, ax - 1, ay - 1, 3, 3, (span.known && i <= share) ? (span.night ? th->moon : th->sun) : th->dim);
   }
 
-  if (have) draw_icon(ctx, x, y + (7 * k - ICON_H * icon_k) / 2, code, icon_k);
+  if (icon) draw_icon(ctx, x, y + (7 * k - ICON_H * icon_k) / 2, code, icon_k);
   text(ctx, x + icon_w, y, buf, k, th->fg);
   if (th->festive && x >= 48 && (!span.known || share > 30)) draw_tree(ctx, 34, base, t);
 
@@ -856,8 +904,12 @@ static void draw_sun_path(GContext *ctx, int w) {
     format_clock(span.from, from, sizeof(from));
     format_clock(span.to, to, sizeof(to));
   }
-  text(ctx, 4, SKY_H - 16, from, 2, th->fg);
-  text_right(ctx, w - 4, SKY_H - 16, to, 2, th->fg);
+  int kx = text_kx(), ky = text_ky(), ty = SKY_H - (s_cfg.text_size ? 21 : 16);
+  text_xy(ctx, 4, ty, from, kx, ky, th->fg);
+  text_xy(ctx, w - 4 - text_width(to, kx), ty, to, kx, ky, th->fg);
+  char rest[12] = "";
+  if (span.known && !s_cfg.text_size) left_text(rest, sizeof(rest));
+  text(ctx, (w - text_width(rest, 2)) / 2, SKY_H - 16, rest, 2, th->dim);   // apart from the two sun times
 
   // The rule under the sky takes the temperature's colour.
   uint32_t rule = s_cfg.accent >= 0 ? accent() : have ? temp_color(temp) : th->rule;
@@ -905,14 +957,14 @@ static void draw_columns(GContext *ctx, int w) {
     bool ok = hour_at(1, &temp, &code);
     int dy = slide(60, 0);
     fill(ctx, 4, 171 + dy, cw, 4, ok ? temp_color(temp) : th->rule);
-    if (ok) snprintf(buf, sizeof(buf), "%d\xB0", temp);
+    if (ok) snprintf(buf, sizeof(buf), "%d", temp);
     else snprintf(buf, sizeof(buf), "--");
     int lead = text_width("1H", 2) + 10 + (ok ? ICON_W * 3 + 12 : 0);
     int k = lead + text_width(buf, 5) > cw ? 4 : 5;
     int x = 4 + (cw - lead - text_width(buf, k)) / 2;
     text(ctx, x, 194 + dy, "1H", 2, th->dim);
     if (ok) draw_icon(ctx, x + text_width("1H", 2) + 10, 188 + dy, code, 3);
-    text(ctx, x + lead, 202 - 7 * k / 2 + dy, buf, k, th->fg);
+    text(ctx, x + lead, 202 - 7 * k / 2 + dy, buf, k, ok ? temp_color(temp) : th->dim);
     return;
   }
 
@@ -920,12 +972,8 @@ static void draw_columns(GContext *ctx, int w) {
   int k = 3;
   for (int i = 0; i < hours; i++) {
     int temp = 0, code = 0;
-    if (hour_at(i + 1, &temp, &code)) snprintf(buf, sizeof(buf), "%d\xB0", temp);
+    if (hour_at(i + 1, &temp, &code)) snprintf(buf, sizeof(buf), "%d", temp);
     else snprintf(buf, sizeof(buf), "--");
-    if (text_width(buf, 3) > cw) k = 2;
-  }
-  if (extra) {
-    extra_value(buf, sizeof(buf));
     if (text_width(buf, 3) > cw) k = 2;
   }
 
@@ -941,11 +989,11 @@ static void draw_columns(GContext *ctx, int w) {
     text(ctx, hx, 182 + dy, buf, 2, th->dim);
     if (ok) {
       draw_icon(ctx, hx + text_width(buf, 2) + 6, 180 + dy, code, 2);
-      snprintf(buf, sizeof(buf), "%d\xB0", temp);
+      snprintf(buf, sizeof(buf), "%d", temp);
     } else {
       snprintf(buf, sizeof(buf), "--");
     }
-    column_value(ctx, x, cw, dy, buf, k, th->fg);
+    column_value(ctx, x, cw, dy, buf, k, ok ? temp_color(temp) : th->dim);
   }
 
   if (!extra) return;
@@ -955,7 +1003,7 @@ static void draw_columns(GContext *ctx, int w) {
   extra_value(buf, sizeof(buf));
   fill(ctx, x, 171 + dy, cw, 4, accent());
   text(ctx, x + (cw - text_width(label, 2)) / 2, 182 + dy, label, 2, th->dim);
-  column_value(ctx, x, cw, dy, buf, k, th->fg);
+  column_value(ctx, x, cw, dy, buf, text_width(buf, k) > cw ? 2 : k, th->fg);
 }
 
 static void draw_sun_layout(GContext *ctx, int w, struct tm *t) {
@@ -965,9 +1013,9 @@ static void draw_sun_layout(GContext *ctx, int w, struct tm *t) {
   draw_clock(ctx, w, 99, 6, 6);   // last, so flying pixels pass over the rest
 }
 
-// ---- Shared by Sky, Ramp and Stack -------------------------------------------
+// ---- Shared by Sun path and Ramp -----------------------------------------------
 
-// These layouts take their accent from the current temperature, unless one is
+// The layouts take their accent from the current temperature, unless one is
 // picked in settings.
 static uint32_t weather_accent(bool have, int temp) {
   if (s_cfg.accent >= 0) return accent();
@@ -985,47 +1033,6 @@ static bool next_sun(int32_t *when, bool *rising) {
     }
   }
   return false;
-}
-
-// ---- Sky ---------------------------------------------------------------------
-
-// A full-width sky: the current temperature on the left, the weather art on the
-// right, then the clock and the forecast columns.
-static void draw_sky_layout(GContext *ctx, int w, struct tm *t) {
-  int32_t now = time(NULL);
-  int temp = 0, code = 0;
-  bool have = current_weather(&temp, &code);
-  bool date = s_cfg.date;
-  const Theme *th = theme();
-
-  draw_sky_colour(ctx, w, sun_span(now), now);
-
-  // Without the date row the art and the temperature grow into its space.
-  int pitch = date ? 6 : 7;
-  draw_weather_dots(ctx, w - ART_N * pitch - 1, date ? 21 : 6, pitch, code);   // under the date and week
-  if (date) draw_date(ctx, w, t);
-
-  char buf[16];
-  if (have) snprintf(buf, sizeof(buf), "%d\xB0", temp);
-  else snprintf(buf, sizeof(buf), "--\xB0");
-  bool row = s_cfg.row != ROW_OFF;
-  int k = row ? 6 : 8;
-  while (k > 3 && text_width(buf, k) > (date ? 104 : 96)) k--;
-  int head = date ? 22 : 2;   // without the sunrise line, centre it in the sky
-  text(ctx, 6, row ? (date ? 24 : 12) : head + (SKY_H - head - 7 * k) / 2, buf, k, th->fg);
-
-  int32_t when;
-  bool rising;
-  if (s_cfg.row != ROW_OFF && next_sun(&when, &rising)) {
-    char clock[8];
-    format_clock(when, clock, sizeof(clock));
-    snprintf(buf, sizeof(buf), "%s %s", rising ? "RISE" : "SET", clock);
-    text(ctx, 6, SKY_H - 18, buf, 2, th->fg);
-  }
-  fill(ctx, 0, SKY_H, w, 4, weather_accent(have, temp));
-
-  draw_columns(ctx, w);
-  draw_clock(ctx, w, 99, 6, 6);
 }
 
 // ---- Ramp --------------------------------------------------------------------
@@ -1047,32 +1054,14 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
   }
   // A few degrees of spread shouldn't look like a cliff.
   int span = hi - lo < 8 ? 8 : hi - lo;
-  uint32_t mark = weather_accent(ok[0], temps[0]);
-
-  int off = scroll_offset(w);
-  char day[4], mon[4], date[16], week[6], num[3];
-  strftime(day, sizeof(day), "%a", t);
-  strftime(mon, sizeof(mon), "%b", t);
-  upcase(day);
-  upcase(mon);
-  snprintf(date, sizeof(date), "%s %d %s", day, t->tm_mday, mon);
-  strftime(num, sizeof(num), "%V", t);
-  snprintf(week, sizeof(week), "W%s", num);
-  text(ctx, 6 - off, 90, date, 2, th->fg);
-  if (s_cfg.week) text_right(ctx, w - 4 - off, 90, week, 2, mark);
+  if (s_cfg.date) draw_date(ctx, w, t);
 
   // Without the bottom row the bars reach further down and stand taller.
   bool row = s_cfg.row != ROW_OFF;
-  int base = row ? 189 : 208, least = row ? 18 : 24, range = row ? 26 : 38;
+  bool raised = row && s_cfg.text_size;
+  int base = raised ? 183 : row ? 189 : 208, least = raised ? 14 : s_cfg.date ? (row ? 16 : 24) : (row ? 22 : 28), range = raised ? 20 : s_cfg.date ? (row ? 22 : 38) : (row ? 30 : 42);
   int cw = (w - 4) / n;
   char buf[12];
-  // One long temperature takes the degree sign off all of them.
-  bool bare = false;
-  for (int i = 0; i < n; i++) {
-    if (!ok[i]) continue;
-    snprintf(buf, sizeof(buf), "%d\xB0", temps[i]);
-    if (text_width(buf, 2) > cw - 8) bare = true;
-  }
   for (int i = 0; i < n; i++) {
     int x = 2 + i * cw, mid = x + cw / 2;
     int height = ok[i] ? least + (temps[i] - lo) * range / span : least;
@@ -1080,15 +1069,16 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
     int top = base - height;
     if (ok[i]) {
       draw_icon(ctx, mid - ICON_W, top - 40, codes[i], 2);
-      snprintf(buf, sizeof(buf), bare ? "%d" : "%d\xB0", temps[i]);
+      snprintf(buf, sizeof(buf), "%d", temps[i]);
     } else {
       snprintf(buf, sizeof(buf), "--");
     }
-    text(ctx, mid - text_width(buf, 2) / 2, top - 18, buf, 2, th->fg);
-    // The top dots are the temperature itself; each row below is 2 degrees colder.
-    int cells = n == 2 ? 8 : (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 3) / 6;
+    text(ctx, mid - text_width(buf, 2) / 2, top - 18, buf, 2, ok[i] ? temp_color(temps[i]) : th->dim);
+    // The top dots are the temperature itself; up to three rows below are 2 degrees colder each.
+    int cells = n == 2 ? 8 : (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 1) / 6;
     for (int y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
-      uint32_t dot = !ok[i] ? th->rule : s_cfg.theme == THEME_MONO ? th->temp : ramp_color(celsius(temps[i]) - 2 * (rows - 1 - r));
+      uint32_t dot = !ok[i] ? th->rule : s_cfg.theme == THEME_MONO ? th->temp : ramp_color(celsius(temps[i]) - (rows - 1 - r < 3 ? 2 * (rows - 1 - r) : 6));
+      if (ok[i] && r == rows - 1) dot = temp_color(temps[i]);   // the same colour as the number
       for (int col = 0; col < cells; col++) round_dot(ctx, bx + col * 6, y, 5, 5, dot);
     }
     if (i) snprintf(buf, sizeof(buf), "%dH", i);
@@ -1096,106 +1086,8 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
     text(ctx, mid - text_width(buf, 2) / 2, base + 3, buf, 2, th->dim);
   }
 
-  if (row) {
-    fill(ctx, 4, 208, w - 8, 1, th->rule);
-    char label[10], value[12];
-    row_content(label, sizeof(label), value, sizeof(value));
-    text(ctx, 6 + off, 212, label, 2, mark);
-    text_right(ctx, w - 4 + off, 212, value, 2, th->fg);
-  }
-  draw_clock(ctx, w, 5, 6, 7);
-}
-
-// ---- Stack -------------------------------------------------------------------
-
-#define SIDE_W 72   // the weather column
-
-static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
-  const Theme *th = theme();
-  int temp = 0, code = 0;
-  bool have = current_weather(&temp, &code);
-  uint32_t mark = weather_accent(have, temp);
-  bool date = s_cfg.date, row = s_cfg.row != ROW_OFF;
-  bool left = s_cfg.side == 1;
-  int wx = left ? 4 : w - 4 - SIDE_W;   // weather column
-  int cx = left ? w - 109 : 4;          // clock column
-  int off = scroll_offset(w);
-
-  if (date) draw_date(ctx, w, t);
-
-  // Hours over minutes, filling whatever the optional rows leave.
-  int top = date ? 28 : 4, bottom = row ? 200 : 226;
-  int py = (bottom - top - 6) / 22;
-  int y2 = bottom - (11 * py - 1);
-
-  // The weather column: art, the current temperature, then the next hours.
-  int art_h = 68 + (bottom - top - 172) / 2;
-  draw_art(ctx, GRect(wx, top, SIDE_W, art_h), code);
-  char buf[8];
-  if (have) snprintf(buf, sizeof(buf), "%d\xB0", temp);
-  else snprintf(buf, sizeof(buf), "--\xB0");
-  int ty = top + art_h + 6;
-  text_right(ctx, wx + SIDE_W, ty, buf, 3, mark);
-  bool bare = false;   // one long temperature takes the degree sign off all rows
-  for (int i = 1; i <= s_cfg.hours; i++) {
-    int ht = 0, hc = 0;
-    if (!hour_at(i, &ht, &hc)) continue;
-    snprintf(buf, sizeof(buf), "%d\xB0", ht);
-    if (text_width(buf, 2) > SIDE_W - 34) bare = true;
-  }
-  int rows_top = ty + 26;
-  int step = (bottom - rows_top) / (s_cfg.hours > 1 ? s_cfg.hours : 2);
-  if (s_cfg.hours == 1) {
-    // A single hour is stacked and centred: label, large icon, large temperature.
-    int y = ty + 21 + (bottom - ty - 21 - 68) / 2;
-    int ht = 0, hc = 0;
-    bool ok = hour_at(1, &ht, &hc);
-    int in = (left ? -1 : 1) * slide(SIDE_W + 8, 2);
-    text(ctx, wx + (SIDE_W - text_width("1H", 2)) / 2 + in, y, "1H", 2, th->dim);
-    if (ok) draw_icon(ctx, wx + (SIDE_W - ICON_W * 3) / 2 + in, y + 17, hc, 3);
-    if (ok) snprintf(buf, sizeof(buf), "%d\xB0", ht);
-    else snprintf(buf, sizeof(buf), "--");
-    text(ctx, wx + (SIDE_W - text_width(buf, 3)) / 2 + in, y + 47, buf, 3, ok ? temp_color(ht) : th->dim);
-  }
-  for (int i = 1; i <= s_cfg.hours && s_cfg.hours > 1; i++) {
-    int y = rows_top + (i - 1) * step + (step - 18) / 2;
-    int ht = 0, hc = 0;
-    bool ok = hour_at(i, &ht, &hc);
-    int in = (left ? -1 : 1) * slide(SIDE_W + 8, 2 * i);
-    fill(ctx, wx + in, y, 4, 18, ok ? temp_color(ht) : th->rule);
-    if (ok) {
-      draw_icon(ctx, wx + 8 + in, y, hc, 2);
-      snprintf(buf, sizeof(buf), bare ? "%d" : "%d\xB0", ht);
-    } else {
-      snprintf(buf, sizeof(buf), "--");
-    }
-    text_right(ctx, wx + SIDE_W + in, y + 2, buf, 2, th->fg);
-  }
-
-  if (row) {
-    fill(ctx, 4, 204, w - 7, 3, mark);
-    char label[10], value[12];
-    row_content(label, sizeof(label), value, sizeof(value));
-    text(ctx, 6 + off, 212, label, 2, th->dim);
-    text_right(ctx, w - 4 + off, 212, value, 2, th->fg);
-  }
-
-  // Digits last, so their flying pixels pass over the rest. The minutes wear the
-  // temperature's colour.
-  int hour = t->tm_hour;
-  if (!clock_is_24h_style()) { hour %= 12; if (hour == 0) hour = 12; }
-  int digits[4] = { hour / 10, hour % 10, t->tm_min / 10, t->tm_min % 10 };
-  bool changed[4] = { t->tm_min == 0, t->tm_min == 0, t->tm_min % 10 == 0, true };
-  time_t before = time(NULL) - 60;
-  struct tm prev = *localtime(&before);
-  int was = prev.tm_hour;
-  if (!clock_is_24h_style()) { was %= 12; if (was == 0) was = 12; }
-  int old[4] = { was / 10, was % 10, prev.tm_min / 10, prev.tm_min % 10 };
-  for (int i = 0; i < 4; i++) {
-    draw_digit(ctx, digits[i], old[i], cx + (i % 2) * 57, i < 2 ? top : y2, 7, py,
-               s_build_all || changed[i] ? s_frame : -1, i, i < 2 || !have ? th->fg : mark);
-  }
-  draw_wipe_bar(ctx, cx, 105, top, bottom - top, mark);
+  if (row) draw_row(ctx, w, s_cfg.text_size ? 205 : 212);
+  draw_clock(ctx, w, s_cfg.date ? 28 : 5, 6, s_cfg.date ? 7 : 8);
 }
 
 // ---- Face --------------------------------------------------------------------
@@ -1209,9 +1101,7 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
   fill(ctx, 0, 0, w, h, theme()->bg);
   switch (s_cfg.layout) {
     case LAYOUT_SUN:   draw_sun_layout(ctx, w, &t); return;
-    case LAYOUT_SKY:   draw_sky_layout(ctx, w, &t); return;
     case LAYOUT_RAMP:  draw_ramp_layout(ctx, w, &t); return;
-    case LAYOUT_STACK: draw_stack_layout(ctx, w, &t); return;
   }
 
   // Without a bottom row the clock and the weather block both grow.
@@ -1221,11 +1111,11 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
   int clock_y = date ? 31 : 4;
   int clock_h = 11 * py - 1;
   int weather_y = clock_y + clock_h + 7;
-  int weather_h = (row ? h - 27 : h - 4) - weather_y;
+  int weather_h = (row ? h - (s_cfg.text_size ? 32 : 27) : h - 4) - weather_y;
 
   draw_weather(ctx, w, weather_y, weather_h);
   if (row) {
-    draw_row(ctx, w, h - 18);
+    draw_row(ctx, w, h - (s_cfg.text_size ? 25 : 18));
   }
   if (date) draw_date(ctx, w, &t);
   draw_clock(ctx, w, clock_y, 6, py);   // last, so flying pixels pass over the rest
@@ -1347,10 +1237,11 @@ static void sanitise(void) {
   s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_HEART);
   s_cfg.theme = clamp(s_cfg.theme, 0, (int)ARRAY_LENGTH(THEMES) - 1);
   s_cfg.accent = clamp(s_cfg.accent, -1, (int)ARRAY_LENGTH(ACCENTS) - 1);
+  if (s_cfg.text_size != TEXT_TALL && s_cfg.text_size != TEXT_BIG) s_cfg.text_size = TEXT_STANDARD;
   s_cfg.week = s_cfg.week ? 1 : 0;
+  s_cfg.beads = s_cfg.beads ? 1 : 0;
   s_cfg.date = s_cfg.date ? 1 : 0;
-  s_cfg.layout = clamp(s_cfg.layout, LAYOUT_CLASSIC, LAYOUT_STACK);
-  s_cfg.side = s_cfg.side ? 1 : 0;
+  if (s_cfg.layout != LAYOUT_CLASSIC && s_cfg.layout != LAYOUT_RAMP) s_cfg.layout = LAYOUT_SUN;
   s_cfg.clockfx = clamp(s_cfg.clockfx, FX_ASSEMBLE, FX_BOARD);
 }
 
@@ -1364,8 +1255,9 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   if ((tp = dict_find(iter, MESSAGE_KEY_ACCENT)))  { s_cfg.accent  = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_SHOW_WEEK))) { s_cfg.week = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_SHOW_DATE))) { s_cfg.date = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_TEXT_SIZE))) { s_cfg.text_size = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_BEADS)))     { s_cfg.beads = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_LAYOUT)))    { s_cfg.layout = tuple_int(tp); settings = true; }
-  if ((tp = dict_find(iter, MESSAGE_KEY_SIDE)))      { s_cfg.side = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_CLOCK_FX)))  { s_cfg.clockfx = tuple_int(tp); settings = true; }
   if (settings) {
     sanitise();

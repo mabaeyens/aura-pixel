@@ -78,8 +78,9 @@
       "WX_UNIT",
       "SHOW_WEEK",
       "SHOW_DATE",
+      "TEXT_SIZE",
+      "BEADS",
       "LAYOUT",
-      "SIDE",
       "CLOCK_FX"
     ],
     "resources": {

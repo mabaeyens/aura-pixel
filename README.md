@@ -6,17 +6,16 @@ A pixel-type weather watchface for Pebble Time 2: a double-size date and week ro
 
 - **Classic:** date and week, clock, pixel weather art beside the hourly forecast, and one optional bottom row.
 - **Sun path:** the sun (or the moon) crosses an arc from sunrise to sunset over a sky with the current weather, then the clock and up to three forecast columns.
-- **Sky:** a full-width sky with a large temperature, the next sunrise or sunset and the weather art, then the clock and up to three forecast columns.
 - **Ramp:** the clock first, then now and the next hours as bars whose height and colour follow the temperature.
-- **Stack:** hours over minutes, with a weather column on the right or the left.
 
-With the Aura scheme the sky in Sun path and Sky follows the sun: day, twilight and night. In those two, steps, battery or heart rate take the place of the third forecast column.
+With the Aura scheme the sky in Sun path follows the sun: day, twilight and night. There, steps, battery or heart rate take the place of the third forecast column.
 
 ## Settings
 
-- **Layout:** Sun path (the default), Sky, Ramp, Stack or Classic.
-- **Date row:** in every layout but Ramp, shown, or hidden to give its space to the clock and the weather.
-- **Weather side:** in Stack, right or left.
+- **Layout:** Sun path (the default), Ramp or Classic.
+- **Date row:** shown, or hidden to give its space to the clock and the weather.
+- **Date and sunset row size:** Standard, Tall or Big. Tall and Big leave out the time left until sunrise or sunset; Big also leaves out the week number and shows an arrow for the word.
+- **Bead dots:** dots 6 px wide instead of 5, so they touch sideways.
 - **Colour scheme:** Aura (temperature ramp), Christmas, Ocean, Sunset, Neon, Mono or Paper (light), plus an accent override in ten colours. On Aura the default accent takes the current temperature's colour.
 - **Animation:** Still redraws only on a new minute or new weather. Battery saver plays the clock effect on the digits that change and leaves the rest of the screen at rest, for about 1 second (2 with Airport board); a shake plays it all. Animated plays for about 2.5 seconds on each new minute and on a shake: the digits that change play the clock effect, the date row comes in from the left and the bottom row from the right, the forecast arrives one item at a time and the weather art moves.
 - **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
