@@ -76,7 +76,10 @@
       "WX_BASE",
       "WX_SUN",
       "WX_UNIT",
-      "SHOW_WEEK"
+      "SHOW_WEEK",
+      "SHOW_DATE",
+      "LAYOUT",
+      "SIDE"
     ],
     "resources": {
       "media": [

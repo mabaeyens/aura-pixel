@@ -7,8 +7,10 @@
 ## Done
 
 - 2026-12-26 Built 1.0.0. Passed an emulator run and a settings page check.
+- 2026-12-26 Added the Sun path, Sky, Ramp and Stack layouts beside Classic, with date row, bottom row and weather side options.
 
 ## Pending
 
 - Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
+- Real-watch check of the five layouts and their toggles.
 - Store screenshots.
