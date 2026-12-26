@@ -6,6 +6,7 @@
 
 ## Done
 
+- [2026-12-26] The phone's position is rounded to two decimals before it goes to Open-Meteo, still as 1.1.0.
 - [2026-12-26] Sun path is the default layout. New Battery saver animation option: only the digits that change move on a new minute. Store banner (Sun path and Sky), GIFs and screenshots redrawn with the current look; store credit line shortened.
 - [2026-12-26] Ramp bars keep the temperature colours in every scheme but Mono. Paper: deep blue art panel, yellow art sun, lighter grey icon clouds. Small icons stay solid (dotted ones do not read at 2 px).
 - 2026-12-26 Redrew the weather art as big round dots like the clock, with filled icons. Gave a single forecast hour its own block in every layout, lined up Stack, and let the Sky temperature grow without the bottom row.

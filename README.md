@@ -35,7 +35,7 @@ Shaking the watch lights the screen for 3 seconds and, in Animated mode, plays t
 
 ## Privacy
 
-Weather comes from [Open-Meteo](https://open-meteo.com), which receives the coordinates of the phone or of the chosen city. The city search sends the typed text to the Open-Meteo geocoder. Steps and heart rate stay on the watch. Needs Pebble mobile app 2.0.0 or newer.
+Weather comes from [Open-Meteo](https://open-meteo.com), which receives the coordinates of the phone or of the chosen city, rounded to two decimals (about 1 km). The city search sends the typed text to the Open-Meteo geocoder. Steps and heart rate stay on the watch. Needs Pebble mobile app 2.0.0 or newer.
 
 ## Design origin
 

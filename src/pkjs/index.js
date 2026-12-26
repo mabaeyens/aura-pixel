@@ -55,7 +55,7 @@ function toMessage(d, fahrenheit) {
 
 function fetchWeather(lat, lon) {
   var fahrenheit = !!settings().UNITS;
-  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + Number(lat).toFixed(2) + '&longitude=' + Number(lon).toFixed(2) +
             '&current=temperature_2m,weather_code,is_day' +
             '&hourly=temperature_2m,weather_code,is_day' +
             '&daily=sunrise,sunset&forecast_days=2&timeformat=unixtime&timezone=auto' +
