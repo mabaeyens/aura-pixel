@@ -358,8 +358,13 @@ static void draw_weather(GContext *ctx, int w, int top, int height) {
   // Fewer forecast rows leave room for a larger current temperature.
   int k = (s_cfg.hours == 1) ? 5 : (s_cfg.hours == 2) ? 4 : 3;
   if (text_width(buf, k) > right - left) k = (right - left + k) / (6 * (int)strlen(buf));
+  // "NOW" is as large as the hour labels. At the small size a long temperature
+  // such as -12 gives up its degree sign to make room; larger temperatures
+  // (fewer forecast rows) simply go without the label.
+  int room = right - left - text_width("NOW", 2) - 2;
+  if (have && k == 3 && text_width(buf, k) > room) buf[strlen(buf) - 1] = '\0';
+  if (text_width(buf, k) <= room) text(ctx, left, top + 2 + 7 * k - 14, "NOW", 2, theme()->dim);
   text_right(ctx, right, top + 2, buf, k, col);
-  if (k <= 3 && text_width(buf, k) + 24 <= right - left) text(ctx, left, top + 2, "NOW", 1, theme()->dim);
 
   int rows_top = top + 7 * k + 5;
   int rows_h = top + height - rows_top;
@@ -536,17 +541,52 @@ static void tick_handler(struct tm *t, TimeUnits units) {
   if (t->tm_min % 5 == 0) request_weather_if_stale();
 }
 
-static void tap_handler(AccelAxisType axis, int32_t direction) {
-  if (s_frame < 0) animate(true);
+// Shake detection from the raw accelerometer. A shake is several sharp changes
+// of acceleration in quick succession; walking and raising the wrist stay below
+// SHAKE_JOLT or don't repeat fast enough.
+#define LIGHT_MS        3000
+#define SHAKE_JOLT      1500   // mG of change between samples, summed over x, y, z
+#define SHAKE_JOLTS     3      // this many...
+#define SHAKE_WINDOW_MS 800    // ...within this time make a shake
+#define SHAKE_REST_MS   1500   // then ignore motion this long
+
+static AppTimer *s_light_timer;
+
+static void light_off(void *data) {
+  s_light_timer = NULL;
+  light_enable(false);   // hands the backlight back to the system
+}
+
+static void light_for_a_moment(void) {
+  light_enable(true);
+  if (s_light_timer) app_timer_reschedule(s_light_timer, LIGHT_MS);
+  else s_light_timer = app_timer_register(LIGHT_MS, light_off, NULL);
+}
+
+static void accel_handler(AccelData *data, uint32_t count) {
+  static AccelData last;
+  static uint64_t first, quiet_until;
+  static int jolts;
+  for (uint32_t i = 0; i < count; i++) {
+    AccelData d = data[i];
+    int change = abs(d.x - last.x) + abs(d.y - last.y) + abs(d.z - last.z);
+    bool usable = last.timestamp && !d.did_vibrate && !last.did_vibrate;
+    last = d;
+    if (!usable || d.timestamp < quiet_until || change < SHAKE_JOLT) continue;
+    if (!jolts || d.timestamp - first > SHAKE_WINDOW_MS) {
+      jolts = 0;
+      first = d.timestamp;
+    }
+    if (++jolts < SHAKE_JOLTS) continue;
+    jolts = 0;
+    quiet_until = d.timestamp + SHAKE_REST_MS;
+    light_for_a_moment();
+    animate(true);
+  }
 }
 
 static void battery_handler(BatteryChargeState state) {
   if (s_cfg.row == ROW_BATTERY) layer_mark_dirty(s_layer);
-}
-
-static void apply_animation_setting(void) {
-  accel_tap_service_unsubscribe();
-  if (s_cfg.animate) accel_tap_service_subscribe(tap_handler);
 }
 
 // Clay selects arrive as numeric strings, toggles as integers.
@@ -577,7 +617,6 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   if (settings) {
     sanitise();
     persist_write_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
-    apply_animation_setting();
   }
 
   Tuple *hourly = dict_find(iter, MESSAGE_KEY_WX_HOURLY);
@@ -621,7 +660,8 @@ static void init(void) {
 
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   battery_state_service_subscribe(battery_handler);
-  apply_animation_setting();
+  accel_data_service_subscribe(5, accel_handler);   // five samples: a wake-up every 200 ms
+  accel_service_set_sampling_rate(ACCEL_SAMPLING_25HZ);
   app_message_register_inbox_received(inbox_received_handler);
   app_message_open(1024, 64);
   animate(true);
@@ -631,7 +671,8 @@ static void deinit(void) {
   if (s_timer) app_timer_cancel(s_timer);
   tick_timer_service_unsubscribe();
   battery_state_service_unsubscribe();
-  accel_tap_service_unsubscribe();
+  accel_data_service_unsubscribe();
+  if (s_light_timer) { app_timer_cancel(s_light_timer); light_enable(false); }
   window_destroy(s_window);
 }
 

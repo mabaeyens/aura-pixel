@@ -24,7 +24,7 @@ module.exports = [
       { "type": "select", "messageKey": "ACCENT", "label": "Accent", "defaultValue": "-1", "options": ACCENTS },
       { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
         "options": [{ "label": "Still", "value": "0" }, { "label": "Animated", "value": "1" }] },
-      { "type": "text", "defaultValue": "Animated plays for a few seconds on each new minute and on a wrist flick. Still uses less battery." }
+      { "type": "text", "defaultValue": "Animated plays for a few seconds on each new minute and on a shake. Still uses less battery. A shake also lights the screen for 3 seconds." }
     ]
   },
   {
