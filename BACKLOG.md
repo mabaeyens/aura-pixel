@@ -6,6 +6,7 @@
 
 ## Done
 
+- [2026-12-26] 1.1.1 uploaded to the Hidden listing with the two-decimal rounding, new banner in place. Listed on askmira.es as Coming soon.
 - [2026-12-26] The phone's position is rounded to two decimals before it goes to Open-Meteo, still as 1.1.0.
 - [2026-12-26] Sun path is the default layout. New Battery saver animation option: only the digits that change move on a new minute. Store banner (Sun path and Sky), GIFs and screenshots redrawn with the current look; store credit line shortened.
 - [2026-12-26] Ramp bars keep the temperature colours in every scheme but Mono. Paper: deep blue art panel, yellow art sun, lighter grey icon clouds. Small icons stay solid (dotted ones do not read at 2 px).
@@ -23,7 +24,6 @@
 - Real-watch check of the clock effects and their speed, then pick the default.
 - Real-watch check of the new look: warm colours on the panel, the dithered sky, digit legibility, shading on Ramp bars and clouds.
 - Check the daytime and dusk sky dithering on the watch.
-- Upload the new banner and description (`docs/store/`) to the Hidden listing by hand (1.1.0 and the GIFs are up). Keep it Hidden until the hold lifts.
 
 ## Notes
 

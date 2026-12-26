@@ -22,9 +22,9 @@ Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
 
-## Release notes (1.1.0)
+## Release notes (1.1.1)
 
-Sun path is now the default layout. New Battery saver animation: only the digits that change move. Redrawn weather art and icons, an Airport board clock effect, temperature colours on the Ramp bars and a clearer Paper theme.
+Sun path is now the default layout. New Battery saver animation: only the digits that change move. Redrawn weather art and icons, an Airport board clock effect, temperature colours on the Ramp bars and a clearer Paper theme. The phone's position is rounded to two decimals before it is sent.
 
 ## Files
 
