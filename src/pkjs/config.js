@@ -31,6 +31,7 @@ module.exports = [
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Content" },
+      { "type": "toggle", "messageKey": "SHOW_WEEK", "label": "Week number", "defaultValue": true },
       { "type": "select", "messageKey": "HOURS", "label": "Forecast hours", "defaultValue": "3",
         "options": [{ "label": "1", "value": "1" }, { "label": "2", "value": "2" }, { "label": "3", "value": "3" }] },
       { "type": "select", "messageKey": "ROW", "label": "Bottom row", "defaultValue": "1",

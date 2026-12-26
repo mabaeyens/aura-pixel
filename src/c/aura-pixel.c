@@ -16,6 +16,7 @@ typedef struct {
   uint8_t row;       // ROW_*
   uint8_t theme;     // index into THEMES
   int8_t accent;     // index into ACCENTS, -1 = the scheme's own
+  uint8_t week;      // 1 shows the week number
 } Settings;
 
 // ---- Weather -----------------------------------------------------------------
@@ -37,26 +38,26 @@ typedef struct {
 #define PKEY_SETTINGS 1
 #define PKEY_WEATHER  2
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1 };
+static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .week = 1 };
 static Weather s_wx;
 
 // ---- Colour schemes ----------------------------------------------------------
 
 typedef struct {
-  uint32_t bg, fg, dim, rule, accent, panel, sun, cloud, water;
+  uint32_t bg, fg, dim, rule, accent, panel, sun, cloud, water, moon;
   uint32_t temp;      // 0 = Aura temperature ramp, else one fixed colour
   bool festive;       // snow and a tree in the weather panel
 } Theme;
 
 static const Theme THEMES[] = {
-  // bg       fg        dim       rule      accent    panel     sun       cloud     water     temp
-  { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF5555, 0x000055, 0xFFAA00, 0xFFFFFF, 0x55AAFF, 0, false },        // Aura
-  { 0x005500, 0xFFFFFF, 0xAAFFAA, 0x00AA55, 0xFF0000, 0x550000, 0xFFFF55, 0xFFFFFF, 0xAAFFFF, 0xFFFF55, true }, // Christmas
-  { 0x000055, 0xFFFFFF, 0xAAFFFF, 0x0055AA, 0x00FFFF, 0x0055AA, 0xFFFF55, 0xAAFFFF, 0x00FFFF, 0xAAFFFF, false },// Ocean
-  { 0x550055, 0xFFFFAA, 0xFFAAAA, 0xAA0055, 0xFF5500, 0xAA0055, 0xFFFF00, 0xFFAAAA, 0xFFAA00, 0xFFAA00, false },// Sunset
-  { 0x000000, 0x00FFFF, 0xFF55FF, 0x5500AA, 0xFF00AA, 0x000000, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0xAAFF00, false },// Neon
-  { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFFFFFF, 0x000000, 0xFFFFFF, 0xAAAAAA, 0xAAAAAA, 0xFFFFFF, false },// Mono
-  { 0xFFFFFF, 0x000000, 0x555555, 0xAAAAAA, 0xFF5500, 0x55AAFF, 0xFFAA00, 0xFFFFFF, 0x0000AA, 0x000000, false },// Paper
+  // bg       fg        dim       rule      accent    panel     sun       cloud     water     moon      temp
+  { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF5555, 0x000055, 0xFFAA00, 0xFFFFFF, 0x55AAFF, 0xFFFFAA, 0, false },        // Aura
+  { 0x005500, 0xFFFFFF, 0xAAFFAA, 0x00AA55, 0xFF0000, 0x550000, 0xFFFF55, 0xFFFFFF, 0xAAFFFF, 0xFFFFAA, 0xFFFF55, true }, // Christmas
+  { 0x000055, 0xFFFFFF, 0xAAFFFF, 0x0055AA, 0x00FFFF, 0x0055AA, 0xFFFF55, 0xAAFFFF, 0x00FFFF, 0xFFFFFF, 0xAAFFFF, false },// Ocean
+  { 0x550055, 0xFFFFAA, 0xFFAAAA, 0xAA0055, 0xFF5500, 0xAA0055, 0xFFFF00, 0xFFAAAA, 0xFFAA00, 0xFFFFAA, 0xFFAA00, false },// Sunset
+  { 0x000000, 0x00FFFF, 0xFF55FF, 0x5500AA, 0xFF00AA, 0x000000, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0xFFFFAA, 0xAAFF00, false },// Neon
+  { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFFFFFF, 0x000000, 0xFFFFFF, 0xAAAAAA, 0xAAAAAA, 0xFFFFFF, 0xFFFFFF, false },// Mono
+  { 0xFFFFFF, 0x000000, 0x555555, 0xAAAAAA, 0xFF5500, 0x55AAFF, 0xFFAA00, 0xFFFFFF, 0x0000AA, 0x5555AA, 0x000000, false },// Paper
 };
 
 static const uint32_t ACCENTS[] = {
@@ -153,7 +154,7 @@ static void draw_digit(GContext *ctx, int d, int x, int y, int px, int py, int b
 }
 
 static void draw_clock(GContext *ctx, int w, int y, int px, int py) {
-  int dw = 7 * px - 1, cw = 2 * px - 1, sp = px;
+  int dw = 7 * px - 1, cw = 2 * px - 1, sp = px - 2;
   int digits = (int)strlen(s_time) - 1;
   int total = digits * dw + cw + digits * sp;
   int x = (w - total) / 2;
@@ -178,7 +179,7 @@ static void draw_clock(GContext *ctx, int w, int y, int px, int py) {
 
 // ---- Weather art -------------------------------------------------------------
 
-enum { WX_CLEAR, WX_PARTLY, WX_CLOUD, WX_FOG, WX_RAIN, WX_SNOW, WX_STORM };
+enum { WX_CLEAR, WX_PARTLY, WX_CLOUD, WX_FOG, WX_RAIN, WX_SNOW, WX_STORM, WX_SHOWERS };
 
 // WMO weather codes, as Open-Meteo reports them.
 static int wx_category(int code) {
@@ -189,6 +190,7 @@ static int wx_category(int code) {
   if (code >= 71 && code <= 77) return WX_SNOW;
   if (code == 85 || code == 86) return WX_SNOW;
   if (code >= 95) return WX_STORM;
+  if (code >= 80 && code <= 82) return WX_SHOWERS;   // passing rain: sun or moon stays out
   if (code >= 51) return WX_RAIN;
   return WX_CLOUD;
 }
@@ -222,17 +224,34 @@ static int32_t art_cell(int x, int y, int cols, int rows, int cat, bool night, i
     if (cat != WX_SNOW && hash(x, (y - t / 2 + 64 * rows) % rows) % 29 == 0) return 0xFFFFFF;
   }
 
-  bool partly = cat == WX_PARTLY;
+  bool showers = cat == WX_SHOWERS;
+  bool partly = cat == WX_PARTLY || showers;
   int ox = partly ? mx + 4 : mx, oy = partly ? my - 4 : my;
   int r = partly ? 4 : 5;
   if (th->festive) { ox -= 4; oy -= 2; if (!partly) mx -= 2; }   // keep sun and moon clear of the tree
 
   if (cat == WX_CLEAR || partly) {
-    int cx = partly ? mx - 2 : -99, cy = my + 4;
+    int cx = partly ? mx - 2 : -99, cy = showers ? my : my + 4;
     if (partly && in_cloud(x, y, cx + sway - 1, cy)) return th->cloud;
+    if (partly) {
+      for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) if (in_cloud(x + i, y + j, cx + sway - 1, cy)) return -1;
+      }
+    }
+    int under = y - (cy + 5);
+    if (showers && under >= 0 && under <= 5 && abs(x - cx) <= 7 && (x - cx + 9) % 3 == 0) {
+      if ((under - t + x * 2 + 640) % 4 < 2) return th->water;
+    }
     if (night) {
-      if (in_disc(x, y, ox, oy, r) && !in_disc(x, y, ox + 3, oy - 2, r - 1)) return th->fg == 0 ? 0xFFFFFF : th->sun;
-      if (hash(x, y) % 37 == 0 && (t == 0 || (hash(y, x) + t / 3) % 3)) return 0xFFFFFF;
+      if (in_disc(x, y, ox, oy, r) && !in_disc(x, y, ox + 3, oy - 2, r - 1)) return th->fg == 0 ? 0xFFFFAA : th->moon;
+      // Three four-pointed stars, their tips twinkling, and a few faint dots.
+      const int stars[3][2] = { { 3, 3 }, { cols - 4, rows - 7 }, { 4, rows - 3 } };
+      for (int i = 0; i < 3; i++) {
+        int sx = abs(x - stars[i][0]), sy = abs(y - stars[i][1]);
+        if (sx + sy == 0) return 0xFFFFFF;
+        if (sx + sy == 1 && (t == 0 || (t / 4 + i) % 3 != 1)) return 0xFFFFFF;
+      }
+      if (hash(x, y) % 43 == 0 && (t == 0 || (hash(y, x) + t / 3) % 3)) return 0xFFFFFF;
       return -1;
     }
     if (in_disc(x, y, ox, oy, r)) return th->sun;
@@ -287,20 +306,25 @@ static void draw_art(GContext *ctx, GRect box, int code) {
 }
 
 static void draw_icon(GContext *ctx, int x, int y, int code) {
+  // Indexed by weather category, in the order of the WX_ enum.
+  static const uint8_t DAY[] = { ICON_CLEAR, ICON_PARTLY, ICON_CLOUD, ICON_FOG,
+                                 ICON_RAIN, ICON_SNOW, ICON_STORM, ICON_SHOWERS };
   int cat = wx_category(code & ~NIGHT_BIT);
-  const uint16_t *rows = ICONS[cat];
-  if ((code & NIGHT_BIT) && cat == WX_CLEAR) rows = ICON_MOON;
-  if ((code & NIGHT_BIT) && cat == WX_PARTLY) rows = ICON_MOON_CLOUD;
+  bool night = code & NIGHT_BIT;
+  int id = DAY[cat];
+  if (night && cat == WX_CLEAR) id = ICON_MOON;
+  if (night && cat == WX_PARTLY) id = ICON_MOON_PARTLY;
+  if (night && cat == WX_SHOWERS) id = ICON_MOON_SHOWERS;
   const Theme *th = theme();
+  const Icon *icon = &ICONS[id];
+  uint32_t sky = (night && cat != WX_STORM) ? th->moon : th->sun;
+  uint32_t cloud = th->cloud == th->bg ? th->fg : th->cloud;   // white clouds on the Paper scheme
   for (int r = 0; r < ICON_H; r++) {
-    // The top rows of a partly-cloudy icon are the sun or moon, the rest cloud.
-    uint32_t c = th->cloud;
-    if (cat == WX_CLEAR || (cat == WX_PARTLY && r < 4)) c = th->sun;
-    if ((cat == WX_RAIN || cat == WX_SNOW) && r >= 8) c = th->water;
-    if (cat == WX_STORM && r >= 7) c = th->sun;
-    if (c == th->bg) c = th->fg;   // white clouds on the Paper scheme
     for (int i = 0; i < ICON_W; i++) {
-      if (rows[r] & (1 << (ICON_W - 1 - i))) fill(ctx, x + i * 2, y + r * 2, 2, 2, c);
+      uint16_t bit = 1 << (ICON_W - 1 - i);
+      if (icon->cloud[r] & bit) fill(ctx, x + i * 2, y + r * 2, 2, 2, cloud);
+      else if (icon->sky[r] & bit) fill(ctx, x + i * 2, y + r * 2, 2, 2, sky);
+      else if (icon->water[r] & bit) fill(ctx, x + i * 2, y + r * 2, 2, 2, th->water);
     }
   }
 }
@@ -337,21 +361,21 @@ static void draw_weather(GContext *ctx, int w, int top, int height) {
   text_right(ctx, right, top + 2, buf, k, col);
   if (k <= 3 && text_width(buf, k) + 24 <= right - left) text(ctx, left, top + 2, "NOW", 1, theme()->dim);
 
-  int rows_top = top + 7 * k + 6;
+  int rows_top = top + 7 * k + 5;
   int rows_h = top + height - rows_top;
   int step = rows_h / s_cfg.hours;
   for (int n = 0; n < s_cfg.hours; n++) {
-    int y = rows_top + n * step + (step - 16) / 2;
+    int y = rows_top + n * step + (step - 18) / 2;
     int temp = 0, code = 0;
     bool ok = hour_at(n + 1, &temp, &code);
     snprintf(buf, sizeof(buf), "%dH", n + 1);
-    text(ctx, left, y + 1, buf, 2, theme()->dim);
+    text(ctx, left, y + 2, buf, 2, theme()->dim);
     if (ok) {
       draw_icon(ctx, left + 26, y, code);
       snprintf(buf, sizeof(buf), "%d\xB0", temp);
-      text_right(ctx, right, y + 1, buf, 2, temp_color(temp));
+      text_right(ctx, right, y + 2, buf, 2, temp_color(temp));
     } else {
-      text_right(ctx, right, y + 1, "--", 2, theme()->dim);
+      text_right(ctx, right, y + 2, "--", 2, theme()->dim);
     }
   }
 }
@@ -381,12 +405,7 @@ static void draw_date(GContext *ctx, int w, struct tm *t) {
 
   int off = scroll_offset(w);
   text(ctx, 6 - off, 6, date, 2, theme()->fg);
-  int bw = text_width(week, 2) + 8;
-  int bx = w - 4 - bw + off;
-  graphics_context_set_fill_color(ctx, GColorFromHEX(accent()));
-  graphics_fill_rect(ctx, GRect(bx, 3, bw, 20), 3, GCornersAll);
-  bool light = GColorFromHEX(accent()).g >= 2;
-  text(ctx, bx + 4, 6, week, 2, light ? 0x000000 : 0xFFFFFF);
+  if (s_cfg.week) text_right(ctx, w - 4 + off, 6, week, 2, accent());
 }
 
 static void format_clock(time_t when, char *out, size_t size) {
@@ -449,21 +468,21 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
 
   // Without a bottom row the clock and the weather block both grow.
   bool row = s_cfg.row != ROW_OFF;
-  int py = row ? 5 : 6;
+  int py = row ? 7 : 8;
   int clock_y = 31;
   int clock_h = 11 * py - 1;
-  int weather_y = clock_y + clock_h + 9;
-  int weather_h = (row ? h - 29 : h - 4) - weather_y;
+  int weather_y = clock_y + clock_h + 7;
+  int weather_h = (row ? h - 27 : h - 4) - weather_y;
 
   draw_weather(ctx, w, weather_y, weather_h);
   dotted_rule(ctx, w, 27);
-  dotted_rule(ctx, w, clock_y + clock_h + 4);
+  dotted_rule(ctx, w, clock_y + clock_h + 3);
   if (row) {
-    dotted_rule(ctx, w, h - 24);
+    dotted_rule(ctx, w, h - 23);
     draw_row(ctx, w, h - 18);
   }
   draw_date(ctx, w, &t);
-  draw_clock(ctx, w, clock_y, 5, py);   // last, so flying pixels pass over the rest
+  draw_clock(ctx, w, clock_y, 6, py);   // last, so flying pixels pass over the rest
 }
 
 // ---- Animation ---------------------------------------------------------------
@@ -543,6 +562,7 @@ static void sanitise(void) {
   s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_HEART);
   s_cfg.theme = clamp(s_cfg.theme, 0, (int)ARRAY_LENGTH(THEMES) - 1);
   s_cfg.accent = clamp(s_cfg.accent, -1, (int)ARRAY_LENGTH(ACCENTS) - 1);
+  s_cfg.week = s_cfg.week ? 1 : 0;
 }
 
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
@@ -553,6 +573,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   if ((tp = dict_find(iter, MESSAGE_KEY_ROW)))     { s_cfg.row     = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_THEME)))   { s_cfg.theme   = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_ACCENT)))  { s_cfg.accent  = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_SHOW_WEEK))) { s_cfg.week = tuple_int(tp); settings = true; }
   if (settings) {
     sanitise();
     persist_write_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
@@ -589,7 +610,7 @@ static void window_load(Window *window) {
 static void window_unload(Window *window) { layer_destroy(s_layer); }
 
 static void init(void) {
-  if (persist_get_size(PKEY_SETTINGS) == (int)sizeof(s_cfg)) persist_read_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
+  if (persist_exists(PKEY_SETTINGS)) persist_read_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
   if (persist_get_size(PKEY_WEATHER) == (int)sizeof(s_wx)) persist_read_data(PKEY_WEATHER, &s_wx, sizeof(s_wx));
   sanitise();
   set_time();

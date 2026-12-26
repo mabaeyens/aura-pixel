@@ -6,6 +6,7 @@ A pixel-type weather watchface for Pebble Time 2: a double-size date and week ro
 
 - **Colour scheme:** Aura (temperature ramp), Christmas, Ocean, Sunset, Neon, Mono or Paper (light), plus an accent override in ten colours.
 - **Animation:** Still redraws only on a new minute or new weather. Animated plays for about 2.5 seconds on each new minute and on a wrist flick: the digits assemble from pixels, the date and bottom rows scroll in and the weather art moves.
+- **Week number:** shown at the top right, or hidden.
 - **Forecast hours:** 1, 2 or 3.
 - **Bottom row:** sunrise or sunset, steps, battery, heart rate, or off, which gives the clock and the weather more room.
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.

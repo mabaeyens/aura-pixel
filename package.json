@@ -75,7 +75,8 @@
       "WX_HOURLY",
       "WX_BASE",
       "WX_SUN",
-      "WX_UNIT"
+      "WX_UNIT",
+      "SHOW_WEEK"
     ],
     "resources": {
       "media": [
