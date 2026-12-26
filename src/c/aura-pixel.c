@@ -13,7 +13,7 @@ enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART };
 enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_BOARD };
 
 typedef struct {
-  uint8_t animate;   // 0 still, 1 animated
+  uint8_t animate;   // 0 still, 1 animated, 2 battery saver
   uint8_t hours;     // forecast rows, 1..3
   uint8_t row;       // ROW_*
   uint8_t theme;     // index into THEMES
@@ -44,7 +44,7 @@ typedef struct {
 #define PKEY_SETTINGS 1
 #define PKEY_WEATHER  2
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .week = 1, .date = 1, .layout = LAYOUT_CLASSIC, .side = 0, .clockfx = FX_ASSEMBLE };
+static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .week = 1, .date = 1, .layout = LAYOUT_SUN, .side = 0, .clockfx = FX_ASSEMBLE };
 static Weather s_wx;
 
 // ---- Colour schemes ----------------------------------------------------------
@@ -119,6 +119,9 @@ static Layer *s_layer;
 static AppTimer *s_timer;
 static int s_frame = -1;          // -1 = at rest
 static char s_time[6], s_prev[6]; // for animating only the digits that changed
+static bool s_saver;              // this burst moves only the clock digits that changed
+// The burst frame for everything but the clock digits.
+static int scene_frame(void) { return s_saver ? -1 : s_frame; }
 static bool s_build_all;          // assemble every digit, not only changed ones
 
 // ---- Drawing primitives ------------------------------------------------------
@@ -159,7 +162,7 @@ static int hash(int a, int b) {
 // How far something still is from its resting place: `distance` until its turn
 // comes, `delay` frames into the burst, then easing to 0.
 static int slide(int distance, int delay) {
-  if (s_frame < 0) return 0;
+  if (scene_frame() < 0) return 0;
   int t = s_frame - delay;
   if (t < 0) t = 0;
   if (t >= SCROLL_FRAMES) return 0;
@@ -254,7 +257,7 @@ static void draw_digit(GContext *ctx, int d, int old, int x, int y, int px, int 
 
 // The bar that uncovers the new time in the Wipe effect.
 static void draw_wipe_bar(GContext *ctx, int x, int w, int y, int h, uint32_t colour) {
-  if (clock_fx() != FX_WIPE || s_frame < 0 || s_frame >= CLOCK_FRAMES) return;
+  if (clock_fx() != FX_WIPE || s_saver || s_frame < 0 || s_frame >= CLOCK_FRAMES) return;
   int edge = s_frame * SCREEN_W / CLOCK_FRAMES + 2;
   if (edge >= x && edge < x + w) fill(ctx, edge, y, 3, h, colour);
 }
@@ -454,7 +457,7 @@ static void draw_weather_dots(GContext *ctx, int x0, int y0, int pitch, int code
   int cat = s_wx.fetched ? wx_category(code & ~NIGHT_BIT) : WX_CLOUD;
   Grid g;
   memset(g, 0, sizeof(g));
-  compose_art(g, cat, code & NIGHT_BIT, s_frame < 0 ? 0 : s_frame);
+  compose_art(g, cat, code & NIGHT_BIT, scene_frame() < 0 ? 0 : scene_frame());
   uint32_t ink[] = { 0, th->sun, th->fg == 0 ? 0xFFFFAA : th->moon, th->cloud, th->water,
                      th->water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500 };
   // In Paper the art is on deep blue or light blue, so rain and the far cloud are paler.
@@ -808,7 +811,7 @@ static void draw_sun_path(GContext *ctx, int w) {
   Span span = sun_span(now);
   int temp = 0, code = 0;
   bool have = current_weather(&temp, &code);
-  int t = s_frame < 0 ? 0 : s_frame;
+  int t = scene_frame() < 0 ? 0 : scene_frame();
   const Theme *th = theme();
 
   // Without the date row the arc, the icon and the temperature all grow.
@@ -1232,9 +1235,12 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
 
 static void frame_tick(void *data) {
   s_timer = NULL;
-  if (++s_frame >= FRAMES) {
+  // A battery saver burst ends as soon as the digits have landed.
+  int end = !s_saver ? FRAMES : clock_fx() == FX_BOARD ? BOARD_FRAMES : CLOCK_FRAMES;
+  if (++s_frame >= end) {
     s_frame = -1;
     s_build_all = false;
+    s_saver = false;
   } else {
     s_timer = app_timer_register(FRAME_MS, frame_tick, NULL);
   }
@@ -1245,6 +1251,7 @@ static void animate(bool build_all) {
   if (!s_cfg.animate) { layer_mark_dirty(s_layer); return; }
   if (s_timer) app_timer_cancel(s_timer);
   s_build_all = build_all;
+  s_saver = s_cfg.animate == 2 && !build_all;   // a shake or a new setting plays it all
   s_frame = 0;
   s_timer = app_timer_register(FRAME_MS, frame_tick, NULL);
   layer_mark_dirty(s_layer);
@@ -1335,7 +1342,7 @@ static int tuple_int(Tuple *tp) {
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static void sanitise(void) {
-  s_cfg.animate = s_cfg.animate ? 1 : 0;
+  s_cfg.animate = clamp(s_cfg.animate, 0, 2);
   s_cfg.hours = clamp(s_cfg.hours, 1, 3);
   s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_HEART);
   s_cfg.theme = clamp(s_cfg.theme, 0, (int)ARRAY_LENGTH(THEMES) - 1);

@@ -20,17 +20,17 @@ module.exports = [
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Look" },
-      { "type": "select", "messageKey": "LAYOUT", "label": "Layout", "defaultValue": "0",
+      { "type": "select", "messageKey": "LAYOUT", "label": "Layout", "defaultValue": "1",
         "options": [{ "label": "Classic", "value": "0" }, { "label": "Sun path", "value": "1" },
           { "label": "Sky", "value": "2" }, { "label": "Ramp", "value": "3" }, { "label": "Stack", "value": "4" }] },
       { "type": "select", "messageKey": "THEME", "label": "Colour scheme", "defaultValue": "0", "options": THEMES },
       { "type": "select", "messageKey": "ACCENT", "label": "Accent", "defaultValue": "-1", "options": ACCENTS },
       { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
-        "options": [{ "label": "Still", "value": "0" }, { "label": "Animated", "value": "1" }] },
+        "options": [{ "label": "Still", "value": "0" }, { "label": "Battery saver", "value": "2" }, { "label": "Animated", "value": "1" }] },
       { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "0",
         "options": [{ "label": "Assemble", "value": "0" }, { "label": "Drop", "value": "1" }, { "label": "Roll", "value": "2" },
           { "label": "Wipe", "value": "3" }, { "label": "Airport board", "value": "5" }, { "label": "Mix (changes each minute)", "value": "4" }] },
-      { "type": "text", "defaultValue": "Animated plays for a few seconds on each new minute and on a shake. Still uses less battery. A shake also lights the screen for 3 seconds." }
+      { "type": "text", "defaultValue": "Animated plays the whole screen on each new minute. Battery saver only moves the digits that change. Both play it all on a shake. Still never moves. A shake also lights the screen for 3 seconds." }
     ]
   },
   {

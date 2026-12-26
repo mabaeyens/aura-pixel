@@ -144,7 +144,7 @@ module.exports = function clayCustom() {
 
   var px = new Array(W * H);
   // Settings, weather, the moment shown and the burst frame (-1 at rest).
-  var S, WX, NOW, frame = -1, buildAll = false, sTime = '', sPrev = '';
+  var S, WX, NOW, frame = -1, buildAll = false, saver = false, sTime = '', sPrev = '';
 
   function div(a, b) { return (a / b) | 0; }   // C integer division
   function theme() { return THEMES[S.theme]; }
@@ -206,7 +206,7 @@ module.exports = function clayCustom() {
   }
 
   function slide(distance, delay) {
-    if (frame < 0) { return 0; }
+    if (sceneFrame() < 0) { return 0; }
     var t = Math.max(0, frame - delay);
     if (t >= SCROLL_FRAMES) { return 0; }
     var left = SCROLL_FRAMES - t;
@@ -285,8 +285,10 @@ module.exports = function clayCustom() {
     }
   }
 
+  function sceneFrame() { return saver ? -1 : frame; }
+
   function wipeBar(x, w, y, h, colour) {
-    if (clockFx() !== FX_WIPE || frame < 0 || frame >= CLOCK_FRAMES) { return; }
+    if (clockFx() !== FX_WIPE || saver || frame < 0 || frame >= CLOCK_FRAMES) { return; }
     var edge = div(frame * W, CLOCK_FRAMES) + 2;
     if (edge >= x && edge < x + w) { fill(edge, y, 3, h, colour); }
   }
@@ -471,7 +473,7 @@ module.exports = function clayCustom() {
   function drawWeatherDots(x0, y0, pitch, code) {
     var th = theme(), g = [];
     for (var n = 0; n < ART_N; n++) { g.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); }
-    composeArt(g, category(code & ~NIGHT), code & NIGHT, frame < 0 ? 0 : frame);
+    composeArt(g, category(code & ~NIGHT), code & NIGHT, sceneFrame() < 0 ? 0 : sceneFrame());
     var inks = [0, th.sun, th.fg === 0 ? 0xFFFFAA : th.moon, th.cloud, th.water,
                 th.water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500];
     if (S.theme === THEME_PAPER) { inks[INK_BACK] = inks[INK_WATER] = 0xAAFFFF; }
@@ -735,7 +737,7 @@ module.exports = function clayCustom() {
   }
 
   function drawSunPath() {
-    var span = sunSpan(), now = currentWeather(), t = frame < 0 ? 0 : frame, th = theme();
+    var span = sunSpan(), now = currentWeather(), t = sceneFrame() < 0 ? 0 : sceneFrame(), th = theme();
     var date = S.date;
     var base = 62, ry = date ? 36 : 52, k = date ? 4 : 5, iconK = date ? 2 : 3;
     var buf = degrees(now);
@@ -832,7 +834,7 @@ module.exports = function clayCustom() {
 
   function drawSky() {
     var now = currentWeather(), code = now ? now.code : 0;
-    var date = S.date, anim = frame < 0 ? 0 : frame, th = theme();
+    var date = S.date, anim = sceneFrame() < 0 ? 0 : sceneFrame(), th = theme();
     skyColour(sunSpan());
 
     var pitch = date ? 6 : 7;
@@ -987,6 +989,7 @@ module.exports = function clayCustom() {
     NOW = state.now;
     frame = state.frame;
     buildAll = state.buildAll;
+    saver = !!state.saver;
     sTime = state.time;
     sPrev = state.prev;
     fill(0, 0, W, H, theme().bg);
@@ -1055,16 +1058,16 @@ module.exports = function clayCustom() {
     function settings() {
       return { animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
                theme: value('THEME', 0), accent: value('ACCENT', -1), week: value('SHOW_WEEK', 1),
-               date: value('SHOW_DATE', 1), layout: value('LAYOUT', 0), side: value('SIDE', 0),
+               date: value('SHOW_DATE', 1), layout: value('LAYOUT', 1), side: value('SIDE', 0),
                clockfx: value('CLOCK_FX', 0), h24: h24 };
     }
 
-    function paint(step) {
+    function paint(step, minuteOnly) {
       var now = Math.floor(Date.now() / 1000);
       var s = settings();
       var time = timeText(now, h24);
       var screen = render({ settings: s, weather: sample(now, !!value('UNITS', 0)), now: now,
-                            frame: step, buildAll: step >= 0, time: time,
+                            frame: step, buildAll: step >= 0 && !minuteOnly, saver: minuteOnly, time: time,
                             prev: step >= 0 ? timeText(now - 60, h24) : time });
       if (!context) { return; }
       var image = context.createImageData(W, H);
@@ -1086,12 +1089,14 @@ module.exports = function clayCustom() {
     function play() {
       stop();
       if (!value('ANIMATE', 1)) { paint(-1); return; }
+      var saving = value('ANIMATE', 1) === 2;
+      var end = !saving ? FRAMES : value('CLOCK_FX', 0) === FX_BOARD ? BOARD_FRAMES : CLOCK_FRAMES;
       var step = 0;
-      paint(0);
+      paint(0, saving);
       timer = setInterval(function () {
         step++;
-        if (step >= FRAMES) { stop(); paint(-1); return; }
-        paint(step);
+        if (step >= end) { stop(); paint(-1); return; }
+        paint(step, saving);
       }, FRAME_MS);
     }
 
