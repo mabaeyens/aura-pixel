@@ -24,13 +24,17 @@
 - Decide whether to make the listing public, after giving Limmat time to reply. Then replace Coming soon on askmira.es with the store link.
 - Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
 - Real-watch check of the three layouts, the row sizes and Bead dots; then pick the defaults.
-- Redo the store listing text, banner, GIFs and screenshots, which still show five layouts, and upload under a new version.
+- On the dashboard: add the new banner (the listing reported none after the 1.2.0 upload) and change the description to the text in `docs/store/listing.md`.
+- Upload build 25 (Bead dots in the weather art and Ramp bars) under a new version, 1.2.1, once checked on the watch.
+- Confirm askmira.es/aura/pebble shows the three layouts; the update was handed to the `web` session.
+- `docs/DESIGN-RULES.md` is untracked: rewrite it around a few pass or fail checks without point scores, or drop it.
 - Real-watch check of the clock effects and their speed, then pick the default.
 - Real-watch check of the new look: warm colours on the panel, the dithered sky, digit legibility, shading on Ramp bars and clouds.
 - Check the daytime and dusk sky dithering on the watch.
 
 ## Notes
 
+- Three layouts instead of five, to keep them consistent. A four large rows layout and an all-dots version of it were drawn and turned down.
 - `pebble publish --pbw build/aura-pixel.pbw --non-interactive` adds a release to the existing Hidden listing and leaves it hidden. It needs a new version number each time, and cannot change the banner or description (dashboard only). Only the new-app path forces a listing public, so check that the listing id resolves first and check visibility after.
 - The settings preview (`src/pkjs/clay-custom.js`) is a JavaScript copy of the drawing code in `src/c/aura-pixel.c`. Change both together.
 - `wscript` raises the number in `src/pkjs/build.js` on every build, and the settings page shows it.
