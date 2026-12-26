@@ -29,7 +29,7 @@ module.exports = [
         "options": [{ "label": "Still", "value": "0" }, { "label": "Animated", "value": "1" }] },
       { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "0",
         "options": [{ "label": "Assemble", "value": "0" }, { "label": "Drop", "value": "1" }, { "label": "Roll", "value": "2" },
-          { "label": "Wipe", "value": "3" }, { "label": "Flip dots", "value": "5" }, { "label": "Split flap", "value": "6" }, { "label": "Mix (changes each minute)", "value": "4" }] },
+          { "label": "Wipe", "value": "3" }, { "label": "Airport board", "value": "5" }, { "label": "Mix (changes each minute)", "value": "4" }] },
       { "type": "text", "defaultValue": "Animated plays for a few seconds on each new minute and on a shake. Still uses less battery. A shake also lights the screen for 3 seconds." }
     ]
   },

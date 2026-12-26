@@ -10,7 +10,7 @@
 
 enum { LAYOUT_CLASSIC, LAYOUT_SUN, LAYOUT_SKY, LAYOUT_RAMP, LAYOUT_STACK };
 enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART };
-enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_FLIP, FX_SPLIT };
+enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_BOARD };
 
 typedef struct {
   uint8_t animate;   // 0 still, 1 animated
@@ -57,7 +57,7 @@ typedef struct {
 
 static const Theme THEMES[] = {
   // bg       fg        dim       rule      accent    panel     sun       cloud     water     moon      temp
-  { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF5555, 0x000055, 0xFFAA00, 0xFFFFFF, 0x55AAFF, 0xFFFFAA, 0, false },        // Aura
+  { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF5555, 0x000055, 0xFFFF00, 0xFFFFFF, 0x55AAFF, 0xFFFFAA, 0, false },        // Aura
   { 0x005500, 0xFFFFFF, 0xAAFFAA, 0x00AA55, 0xFF0000, 0x550000, 0xFFFF55, 0xFFFFFF, 0xAAFFFF, 0xFFFFAA, 0xFFFF55, true }, // Christmas
   { 0x000055, 0xFFFFFF, 0xAAFFFF, 0x0055AA, 0x00FFFF, 0x0055AA, 0xFFFF55, 0xAAFFFF, 0x00FFFF, 0xFFFFFF, 0xAAFFFF, false },// Ocean
   { 0x550055, 0xFFFFAA, 0xFFAAAA, 0xAA0055, 0xFF5500, 0xAA0055, 0xFFFF00, 0xFFAAAA, 0xFFAA00, 0xFFFFAA, 0xFFAA00, false },// Sunset
@@ -72,19 +72,34 @@ static const uint32_t ACCENTS[] = {
 };
 
 static const Theme *theme(void) { return &THEMES[s_cfg.theme]; }
-static uint32_t accent(void) { return s_cfg.accent < 0 ? theme()->accent : ACCENTS[s_cfg.accent]; }
 
-// Aura's temperature ramp snapped to the 64-colour palette (see docs/PALETTE.md).
+// Aura's temperature ramp in about 3 degree steps (see docs/PALETTE.md), with a
+// darker set for the white Paper scheme.
+static uint32_t ramp_color(int t) {   // Celsius
+  static const int8_t UPTO[] = { -6, -1, 2, 5, 8, 11, 14, 17, 20, 23, 26, 30, 35 };
+  static const uint32_t C[] = { 0xAA00FF, 0xAA55FF, 0x5555FF, 0x0055FF, 0x00AAFF, 0x00FFFF, 0x00FFAA,
+                                0x55FF55, 0xAAFF00, 0xFFFF00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xFF0000 };
+  static const uint32_t PAPER[] = { 0xAA00FF, 0x5500AA, 0x0000AA, 0x0000FF, 0x0055AA, 0x005555, 0x005555,
+                                    0x005500, 0x555500, 0xAA5500, 0xAA5500, 0xFF0000, 0xAA0000, 0x550000 };
+  int i = 0;
+  while (i < 13 && t >= UPTO[i]) i++;
+  return s_cfg.theme == 6 ? PAPER[i] : C[i];
+}
+
+static int celsius(int t) { return s_wx.fahrenheit ? (t - 32) * 5 / 9 : t; }
+
 static uint32_t temp_color(int t) {
-  if (theme()->temp) return theme()->temp;
-  if (s_wx.fahrenheit) t = (t - 32) * 5 / 9;
-  if (t < 0)  return 0xAA55FF;
-  if (t < 8)  return 0x55AAFF;
-  if (t < 14) return 0x00AAAA;
-  if (t < 20) return 0x55AA00;
-  if (t < 26) return 0xFFAA00;
-  if (t < 32) return 0xFF5500;
-  return 0xFF0000;
+  return theme()->temp ? theme()->temp : ramp_color(celsius(t));
+}
+
+static bool current_weather(int *temp, int *code);
+
+// A picked accent wins. Otherwise Aura takes the current temperature's colour.
+static uint32_t accent(void) {
+  if (s_cfg.accent >= 0) return ACCENTS[s_cfg.accent];
+  int temp, code;
+  if (s_cfg.theme == 0 && current_weather(&temp, &code)) return temp_color(temp);
+  return theme()->accent;
 }
 
 // ---- State -------------------------------------------------------------------
@@ -95,9 +110,7 @@ static uint32_t temp_color(int t) {
 #define SCROLL_FRAMES 10
 #define CLOCK_FRAMES 10  // Drop, Roll and Wipe
 #define SCREEN_W     200
-#define FLIP_FRAMES  12  // Flip dots
-#define SPLIT_FRAMES 21  // Split flap
-#define SPLIT_FLIPS  4   // cards that fall before the digit is reached
+#define BOARD_FRAMES 21  // Airport board
 
 static Window *s_window;
 static Layer *s_layer;
@@ -139,10 +152,6 @@ static int hash(int a, int b) {
   return (int)(((uint32_t)(a * 73 + 11) * 2654435761u ^ (uint32_t)(b * 151 + 7) * 40503u) >> 7 & 0x7FFF);
 }
 
-static void dotted_rule(GContext *ctx, int w, int y) {
-  for (int x = 4; x < w - 4; x += 3) fill(ctx, x, y, 1, 1, theme()->rule);
-}
-
 // ---- Motion ------------------------------------------------------------------
 
 // How far something still is from its resting place: `distance` until its turn
@@ -159,7 +168,7 @@ static int slide(int distance, int delay) {
 // ---- Clock -------------------------------------------------------------------
 
 static int clock_fx(void) {
-  static const uint8_t MIX[] = { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_FLIP, FX_SPLIT };
+  static const uint8_t MIX[] = { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_BOARD };
   return s_cfg.clockfx != FX_MIX ? s_cfg.clockfx : MIX[(time(NULL) / 60) % ARRAY_LENGTH(MIX)];
 }
 
@@ -168,26 +177,15 @@ static void round_dot(GContext *ctx, int x, int y, int w, int h, uint32_t c) {
   fill(ctx, x, y + 1, w, h - 2, c);
 }
 
-// A flip-dot board: every cell is a disc, dark or lit. The ones that change turn
-// over in a wave from left to right, seen edge-on for one frame.
-static void draw_flip_digit(GContext *ctx, int d, int old, int x, int y, int px, int py, int build, uint32_t colour) {
-  if (s_build_all) old = -1;   // a shake writes the whole time onto a blank board
+// An airport board: every dot of a changing digit blinks at random until its turn
+// comes to settle on the new time, left digits a little before right ones.
+static void draw_board_digit(GContext *ctx, int d, int x, int y, int px, int py, int build, int seed, uint32_t colour) {
   for (int row = 0; row < 11; row++) {
     for (int col = 0; col < 7; col++) {
-      int bit = 64 >> col, dot = x + col * px, top = y + row * py;
-      bool on = BIG_DIGITS[d][row] & bit;
-      if (build >= 0) {
-        bool was = old >= 0 && (BIG_DIGITS[old][row] & bit);
-        int turn = dot * 8 / SCREEN_W + hash(row, col) % 3;
-        if (build == turn && was != on) {
-          fill(ctx, dot, top + py / 2 - 1, px - 1, 2, colour);
-          continue;
-        }
-        if (build < turn) on = was;
-      }
-      if (on) round_dot(ctx, dot, top, px - 1, py - 1, colour);
-      else if (s_frame < FLIP_FRAMES - 2) round_dot(ctx, dot, top, px - 1, py - 1, theme()->rule);
-      else fill(ctx, dot + 1, top + 1, px - 3, py - 3, theme()->rule);   // fading out
+      int cell = seed * 100 + row * 7 + col;
+      bool on = build < 5 + 2 * seed + hash(cell, 1) % 8 ? hash(cell, build + 2) % 2
+                                                       : (BIG_DIGITS[d][row] & (64 >> col)) != 0;
+      if (on) round_dot(ctx, x + col * px, y + row * py, px - 1, py - 1, colour);
     }
   }
 }
@@ -201,59 +199,9 @@ static void draw_dots(GContext *ctx, int d, int x, int y, int px, int py, int sh
     for (int col = 0; col < 7; col++) {
       int dot = x + col * px;
       if (!(BIG_DIGITS[d][row] & (64 >> col)) || dot < from || dot >= to) continue;
-      fill(ctx, dot, y + at * py, px - 1, py - 1, colour);
+      round_dot(ctx, dot, y + at * py, px - 1, py - 1, colour);
     }
   }
-}
-
-// The dots of one half of a digit, squashed towards the hinge at `mid` to
-// `tall` thirds of their height.
-static void draw_half(GContext *ctx, int d, int x, int y, int px, int py, int mid, bool upper, int tall, uint32_t colour) {
-  for (int row = 0; row < 11; row++) {
-    int from = y + row * py, to = from + py - 1;
-    if (upper) { if (to > mid) to = mid; }
-    else if (from < mid) from = mid;
-    if (to <= from) continue;
-    int top = mid + (from - mid) * tall / 3, high = mid + (to - mid) * tall / 3 - top;
-    if (high < 1) high = 1;
-    for (int col = 0; col < 7; col++) {
-      if (BIG_DIGITS[d][row] & (64 >> col)) fill(ctx, x + col * px, top, px - 1, high, colour);
-    }
-  }
-}
-
-// A split-flap card. The digit runs through the ones before it, each step a flap
-// that falls from the top half and lands on the bottom one.
-static void draw_split_digit(GContext *ctx, int d, int old, int x, int y, int px, int py, int build, int seed, uint32_t colour) {
-  int width = 7 * px - 1, height = 11 * py - 1, half = height / 2, mid = y + half;
-  uint32_t card = theme()->rule;
-  fill(ctx, x - 1, y - 2, width + 2, height + 4, card);
-
-  int t = build < 0 ? 3 * SPLIT_FLIPS : build - 2 * seed;   // left to right
-  int step = t < 0 ? 0 : t / 3, part = t < 0 ? -1 : t % 3;
-  if (step >= SPLIT_FLIPS) {
-    draw_half(ctx, d, x, y, px, py, mid, true, 3, colour);
-    draw_half(ctx, d, x, y, px, py, mid, false, 3, colour);
-  } else {
-    int next = (d + 10 - (SPLIT_FLIPS - 1) + step) % 10;
-    int prev = step ? (next + 9) % 10 : old >= 0 ? old : (next + 9) % 10;
-    if (part < 0) next = prev;   // waiting its turn
-    draw_half(ctx, next, x, y, px, py, mid, true, 3, colour);
-    draw_half(ctx, prev, x, y, px, py, mid, false, 3, colour);
-    int flap = half * 2 / 3;
-    if (part == 0) {
-      fill(ctx, x - 1, mid - flap, width + 2, flap, card);
-      draw_half(ctx, prev, x, y, px, py, mid, true, 2, colour);
-      fill(ctx, x - 1, mid - flap, width + 2, 1, theme()->dim);
-    } else if (part == 1) {
-      fill(ctx, x - 1, mid - 2, width + 2, 4, theme()->dim);
-    } else if (part == 2) {
-      fill(ctx, x - 1, mid, width + 2, flap, card);
-      draw_half(ctx, next, x, y, px, py, mid, false, 2, colour);
-      fill(ctx, x - 1, mid + flap, width + 2, 1, theme()->dim);
-    }
-  }
-  fill(ctx, x - 1, mid - 1, width + 2, 2, theme()->bg);   // the hinge
 }
 
 // Dot-matrix digits: 7 x 11 cells of px by py, each dot one pixel short of its
@@ -261,16 +209,11 @@ static void draw_split_digit(GContext *ctx, int d, int old, int x, int y, int px
 // `old` is the digit it replaces, or -1.
 static void draw_digit(GContext *ctx, int d, int old, int x, int y, int px, int py, int build, int seed, uint32_t colour) {
   int fx = clock_fx();
-  if (fx == FX_FLIP && s_frame >= 0 && s_frame < FLIP_FRAMES) {
-    // the whole board shows while it flips, unchanged digits too
-    draw_flip_digit(ctx, d, old, x, y, px, py, build, colour);
+  if (fx == FX_BOARD && build >= 0 && build < BOARD_FRAMES) {
+    draw_board_digit(ctx, d, x, y, px, py, build, seed, colour);
     return;
   }
-  if (fx == FX_SPLIT && s_frame >= 0 && s_frame < SPLIT_FRAMES) {
-    draw_split_digit(ctx, d, old, x, y, px, py, build, seed, colour);
-    return;
-  }
-  bool moving = fx != FX_FLIP && fx != FX_SPLIT && build >= 0 && build < (fx == FX_ASSEMBLE ? BUILD_FRAMES : CLOCK_FRAMES);
+  bool moving = fx != FX_BOARD && build >= 0 && build < (fx == FX_ASSEMBLE ? BUILD_FRAMES : CLOCK_FRAMES);
   if (moving && fx == FX_ROLL) {
     // The old digit rolls up and out, the new one follows from below.
     int shift = build * 12 / CLOCK_FRAMES;
@@ -302,7 +245,7 @@ static void draw_digit(GContext *ctx, int d, int old, int x, int y, int px, int 
         int left = t < 5 ? 5 - t : 0;
         dy = -(left * left) * (y + 11 * py) / 25;
       }
-      fill(ctx, x + col * px + dx, y + row * py + dy, px - 1, py - 1, colour);
+      round_dot(ctx, x + col * px + dx, y + row * py + dy, px - 1, py - 1, colour);
     }
   }
 }
@@ -325,7 +268,7 @@ static void draw_clock(GContext *ctx, int w, int y, int px, int py) {
       for (int row = 0; row < 2; row++) {
         int cy = y + (row ? 7 : 3) * py - py / 2;
         for (int a = 0; a < 2; a++) {
-          for (int b = 0; b < 2; b++) fill(ctx, x + a * px, cy + b * py, px - 1, py - 1, accent());
+          for (int b = 0; b < 2; b++) round_dot(ctx, x + a * px, cy + b * py, px - 1, py - 1, accent());
         }
       }
       x += cw + sp;
@@ -369,6 +312,17 @@ static bool in_cloud(int x, int y, int cx, int cy) {
       || (x >= cx - 5 && x <= cx + 5 && y >= cy && y <= cy + 3);
 }
 
+static bool tree_at(int dx, int up) {
+  return up >= 2 && up <= 8 && abs(dx) <= (9 - up) / 2;
+}
+
+// Aura's clouds have a shaded underside and, when the sun is out, a lit edge.
+static int32_t cloud_colour(int x, int y, int cx, int cy, bool lit) {
+  if (s_cfg.theme != 0) return theme()->cloud;
+  if (y > cy + 2) return 0x55AAFF;
+  return lit && !in_cloud(x + 1, y - 1, cx, cy) ? 0xAAFFFF : theme()->cloud;
+}
+
 // The colour of one art cell, or -1 for the panel showing through. `t` is the
 // animation step; at rest it is 0.
 static int32_t art_cell(int x, int y, int cols, int rows, int cat, bool night, int t) {
@@ -379,11 +333,12 @@ static int32_t art_cell(int x, int y, int cols, int rows, int cat, bool night, i
   if (th->festive) {
     // Snow falls behind a little tree in the lower right corner.
     int tx = cols - 5, up = rows - 2 - y;
-    if (up >= 2 && up <= 8 && abs(x - tx) <= (9 - up) / 2) {
+    if (tree_at(x - tx, up)) {
       return (hash(x, y) % 6 == 0) ? (((t / 3 + x) & 1) ? 0xFF0000 : 0xFFFF00) : 0x00AA00;
     }
     if (up >= 0 && up < 2 && x == tx) return 0xAA5500;
     if (up == 9 && x == tx) return 0xFFFF00;
+    if (tree_at(x - 1 - tx, up) || tree_at(x + 1 - tx, up) || tree_at(x - tx, up + 1)) return -1;
     if (cat != WX_SNOW && hash(x, (y - t / 2 + 64 * rows) % rows) % 29 == 0) return 0xFFFFFF;
   }
 
@@ -395,7 +350,7 @@ static int32_t art_cell(int x, int y, int cols, int rows, int cat, bool night, i
 
   if (cat == WX_CLEAR || partly) {
     int cx = partly ? mx - 2 : -99, cy = showers ? my : my + 4;
-    if (partly && in_cloud(x, y, cx + sway - 1, cy)) return th->cloud;
+    if (partly && in_cloud(x, y, cx + sway - 1, cy)) return cloud_colour(x, y, cx + sway - 1, cy, true);
     if (partly) {
       for (int j = -1; j <= 1; j++) {
         for (int i = -1; i <= 1; i++) if (in_cloud(x + i, y + j, cx + sway - 1, cy)) return -1;
@@ -436,14 +391,15 @@ static int32_t art_cell(int x, int y, int cols, int rows, int cat, bool night, i
   }
 
   int cy = cat == WX_CLOUD ? my : my - 3;
-  if (in_cloud(x, y, mx + sway - 1, cy)) return th->cloud;
-  if (cat == WX_CLOUD) return in_cloud(x, y, mx + 4 - sway, cy - 5) ? (int32_t)th->rule : -1;
+  if (in_cloud(x, y, mx + sway - 1, cy)) return cloud_colour(x, y, mx + sway - 1, cy, false);
+  if (cat == WX_CLOUD) return in_cloud(x, y, mx + 4 - sway, cy - 5) ? (int32_t)(s_cfg.theme == 0 ? 0x0055AA : th->rule) : -1;
 
   int below = y - (cy + 5);
   if (below < 0 || below > 6 || abs(x - mx) > 7) return -1;
   if (cat == WX_STORM) {
-    bool bolt = (below < 3 && x == mx + 1 - below) || (below == 3 && x >= mx - 1 && x <= mx + 1)
-             || (below > 3 && x == mx + 4 - below);
+    bool bolt = (below < 3 && (x == mx + 1 - below || x == mx + 2 - below))
+             || (below == 3 && x >= mx - 2 && x <= mx + 2)
+             || (below > 3 && (x == mx + 4 - below || x == mx + 3 - below));
     return (bolt && (t / 2) % 4 != 1) ? (int32_t)th->sun : -1;
   }
   if ((x - mx + 8) % 3 != 0) return -1;
@@ -520,21 +476,22 @@ static void draw_weather(GContext *ctx, int w, int top, int height) {
   else snprintf(buf, sizeof(buf), "--\xB0");
   uint32_t col = have ? temp_color(now_temp) : theme()->dim;
   // Fewer forecast rows leave room for a larger current temperature.
-  int k = (s_cfg.hours == 1) ? 5 : (s_cfg.hours == 2) ? 4 : 3;
+  int k = (s_cfg.hours == 1) ? 6 : (s_cfg.hours == 2) ? 5 : 4;
   if (text_width(buf, k) > right - left) k = (right - left + k) / (6 * (int)strlen(buf));
   // "NOW" is as large as the hour labels. At the small size a long temperature
   // such as -12 gives up its degree sign to make room; larger temperatures
   // (fewer forecast rows) simply go without the label.
   int room = right - left - text_width("NOW", 2) - 2;
+  if (have && s_cfg.hours == 3 && text_width(buf, k) > room) k = 3;
   if (have && k == 3 && text_width(buf, k) > room) buf[strlen(buf) - 1] = '\0';
   if (text_width(buf, k) <= room) text(ctx, left, top + 2 + 7 * k - 14, "NOW", 2, theme()->dim);
   text_right(ctx, right, top + 2, buf, k, col);
 
-  int rows_top = top + 7 * k + 5;
+  int rows_top = top + 7 * k + 3;
   int rows_h = top + height - rows_top;
   int step = rows_h / s_cfg.hours;
   for (int n = 0; n < s_cfg.hours; n++) {
-    int y = rows_top + n * step + (step - 18) / 2;
+    int y = rows_top + n * step + (step - 18) / 2 + 1;
     int temp = 0, code = 0;
     bool ok = hour_at(n + 1, &temp, &code);
     snprintf(buf, sizeof(buf), "%dH", n + 1);
@@ -571,7 +528,8 @@ static void draw_date(GContext *ctx, int w, struct tm *t) {
 
   int off = scroll_offset(w);
   text(ctx, 6 - off, 6, date, 2, theme()->fg);
-  if (s_cfg.week) text_right(ctx, w - 4 - off, 6, week, 2, accent());
+  bool sky = s_cfg.layout == LAYOUT_SUN || s_cfg.layout == LAYOUT_SKY;
+  if (s_cfg.week) text_right(ctx, w - 4 - off, 6, week, 2, sky ? theme()->fg : accent());
 }
 
 static void format_clock(time_t when, char *out, size_t size) {
@@ -677,13 +635,31 @@ static void draw_sky_colour(GContext *ctx, int w, Span span, int32_t now) {
     if (now - span.from < TWILIGHT || span.to - now < TWILIGHT) c = DUSK;
     else if (span.night) c = NIGHT;
   }
-  fill(ctx, 0, 0, w, 34, c[0]);
-  fill(ctx, 0, 34, w, 30, c[1]);
-  fill(ctx, 0, 64, w, SKY_H - 64, c[2]);
+  // 2 px ordered dither, top colour to bottom colour.
+  static const uint8_t BAYER[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+  uint8_t argb[3] = { GColorFromHEX(c[0]).argb, GColorFromHEX(c[1]).argb, GColorFromHEX(c[2]).argb };
+  GBitmap *fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) {
+    fill(ctx, 0, 0, w, SKY_H, c[1]);
+    return;
+  }
+  for (int y = 0; y < SKY_H; y++) {
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+    for (int x = row.min_x; x <= row.max_x && x < w; x++) {
+      int v = (y & ~1) * 32 / SKY_H + BAYER[(y / 2) & 3][(x / 2) & 3];   // 0 .. 47
+      row.data[x] = argb[v / 16];
+    }
+  }
+  graphics_release_frame_buffer(ctx, fb);
 }
 
 // Stars, rain, snow and fog across the whole sky. `t` is the animation step.
-static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t) {
+static bool inside(GRect r, int x, int y) {
+  return x >= r.origin.x && x < r.origin.x + r.size.w && y >= r.origin.y && y < r.origin.y + r.size.h;
+}
+
+// `keep` is the rectangle of the temperature, which nothing may fall across.
+static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t, GRect keep) {
   const Theme *th = theme();
   int cat = wx_category(code & ~NIGHT_BIT);
   bool snow = cat == WX_SNOW || th->festive;
@@ -692,7 +668,7 @@ static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t) 
       if (t && (i + t / 3) % 4 == 0) continue;   // twinkle
       int x = 4 + hash(i, 3) % (w - 8);
       int y = s_cfg.date ? 22 + hash(i, 5) % 36 : 4 + hash(i, 5) % 54;   // clear of the date
-      fill(ctx, x, y, 2, 2, 0xFFFFFF);
+      if (!inside(keep, x, y)) fill(ctx, x, y, 2, 2, 0xFFFFFF);
     }
   }
   if (cat == WX_RAIN || cat == WX_SHOWERS || cat == WX_STORM || snow) {
@@ -700,13 +676,16 @@ static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t) 
     for (int i = 0; i < n; i++) {
       int x = 3 + hash(i, 7) % (w - 6);
       int y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
+      if ((s_cfg.date && y < 24) || y > SKY_H - 20 || inside(keep, x, y)) continue;
       fill(ctx, x, y, 2, snow ? 2 : 5, snow ? 0xFFFFFF : th->water);
     }
   }
   if (cat == WX_FOG) {
     for (int y = 30; y < 68; y += 9) {
       int shift = ((y / 9) & 1) ? t % 8 : -(t % 8);
-      for (int x = -8; x < w + 8; x += 8) fill(ctx, x + shift, y, 6, 2, th->dim);
+      for (int x = -8; x < w + 8; x += 8) {
+        if (!inside(keep, x + shift, y)) fill(ctx, x + shift, y, 6, 2, th->dim);
+      }
     }
   }
 }
@@ -756,40 +735,41 @@ static void draw_sun_path(GContext *ctx, int w) {
   int t = s_frame < 0 ? 0 : s_frame;
   const Theme *th = theme();
 
-  draw_sky_colour(ctx, w, span, now);
-  if (have) draw_sky_weather(ctx, w, code, span.night, t);
-
   // Without the date row the arc, the icon and the temperature all grow.
   bool date = s_cfg.date;
-  int base = date ? 68 : 69, ry = date ? 42 : 58, k = date ? 4 : 5, icon_k = date ? 2 : 3;
-
-  int share = 0;
-  if (span.known && span.to > span.from) share = (int)((int64_t)(now - span.from) * 100 / (span.to - span.from));
-  for (int i = 0; i <= 100; i += 3) {
-    int x, y;
-    arc_point(i, base, ry, &x, &y);
-    fill(ctx, x - 1, y - 1, 3, 3, (span.known && i <= share) ? (span.night ? th->moon : th->sun) : th->dim);
-  }
+  int base = 62, ry = date ? 36 : 52, k = date ? 4 : 5, icon_k = date ? 2 : 3;
 
   char buf[8];
   if (have) snprintf(buf, sizeof(buf), "%d\xB0", temp);
   else snprintf(buf, sizeof(buf), "--\xB0");
   int icon_w = have ? ICON_W * icon_k + 6 : 0;
-  if (icon_w + text_width(buf, k) > 132) {
+  if (icon_w + text_width(buf, k) > 112) {
     k--;
     icon_k = 2;
     icon_w = have ? ICON_W * icon_k + 6 : 0;
   }
   int x = (w - icon_w - text_width(buf, k)) / 2;
   int y = base - 7 * k + 4;
+
+  draw_sky_colour(ctx, w, span, now);
+  if (have) draw_sky_weather(ctx, w, code, span.night, t, GRect(x - 4, y - 4, icon_w + text_width(buf, k) + 8, 7 * k + 8));
+
+  int share = 0;
+  if (span.known && span.to > span.from) share = (int)((int64_t)(now - span.from) * 100 / (span.to - span.from));
+  for (int i = 0; i <= 100; i += 3) {
+    int ax, ay;
+    arc_point(i, base, ry, &ax, &ay);
+    fill(ctx, ax - 1, ay - 1, 3, 3, (span.known && i <= share) ? (span.night ? th->moon : th->sun) : th->dim);
+  }
+
   if (have) draw_icon(ctx, x, y + (7 * k - ICON_H * icon_k) / 2, code, icon_k);
   text(ctx, x + icon_w, y, buf, k, th->fg);
-  if (th->festive && x >= 48) draw_tree(ctx, 34, base, t);
+  if (th->festive && x >= 48 && (!span.known || share > 30)) draw_tree(ctx, 34, base, t);
 
   if (span.known) {
-    int x, y;
-    arc_point(share, base, ry, &x, &y);
-    draw_body(ctx, x, y, span.night, t);
+    int bx, by;
+    arc_point(share, base, ry, &bx, &by);
+    draw_body(ctx, bx, by, span.night, t);
   }
 
   char from[8] = "--", to[8] = "--";
@@ -807,10 +787,28 @@ static void draw_sun_path(GContext *ctx, int w) {
 
 // ---- Columns -----------------------------------------------------------------
 
-// The largest scale, up to 3, at which `s` fits in `width`.
-static void column_value(GContext *ctx, int x, int width, int dy, const char *s, uint32_t colour) {
-  int k = text_width(s, 3) <= width ? 3 : 2;
+static void column_value(GContext *ctx, int x, int width, int dy, const char *s, int k, uint32_t colour) {
   text(ctx, x + (width - text_width(s, k)) / 2, (k == 3 ? 204 : 207) + dy, s, k, colour);
+}
+
+// The value of the steps, heart or battery column.
+static void extra_value(char *out, size_t size) {
+  snprintf(out, size, "--");
+  switch (s_cfg.row) {
+#if defined(PBL_HEALTH)
+    case ROW_STEPS:
+      snprintf(out, size, "%d", (int)health_service_sum_today(HealthMetricStepCount));
+      break;
+    case ROW_HEART: {
+      int hr = (int)health_service_peek_current_value(HealthMetricHeartRateBPM);
+      if (hr > 0) snprintf(out, size, "%d", hr);
+      break;
+    }
+#endif
+    case ROW_BATTERY:
+      snprintf(out, size, "%d%%", battery_state_service_peek().charge_percent);
+      break;
+  }
 }
 
 static void draw_columns(GContext *ctx, int w) {
@@ -821,6 +819,19 @@ static void draw_columns(GContext *ctx, int w) {
   int n = hours + (extra ? 1 : 0);
   int cw = (w - 8 - 3 * (n - 1)) / n;
   char buf[12];
+
+  // 3 if every value fits its column at that size.
+  int k = 3;
+  for (int i = 0; i < hours; i++) {
+    int temp = 0, code = 0;
+    if (hour_at(i + 1, &temp, &code)) snprintf(buf, sizeof(buf), "%d\xB0", temp);
+    else snprintf(buf, sizeof(buf), "--");
+    if (text_width(buf, 3) > cw) k = 2;
+  }
+  if (extra) {
+    extra_value(buf, sizeof(buf));
+    if (text_width(buf, 3) > cw) k = 2;
+  }
 
   for (int i = 0; i < hours; i++) {
     int x = 4 + i * (cw + 3);
@@ -838,37 +849,17 @@ static void draw_columns(GContext *ctx, int w) {
     } else {
       snprintf(buf, sizeof(buf), "--");
     }
-    column_value(ctx, x, cw, dy, buf, th->fg);
+    column_value(ctx, x, cw, dy, buf, k, th->fg);
   }
 
   if (!extra) return;
   int x = 4 + hours * (cw + 3);
   int dy = slide(60, 2 * hours);
-  const char *label = "";
-  snprintf(buf, sizeof(buf), "--");
-  switch (s_cfg.row) {
-    case ROW_STEPS:
-      label = "STEPS";
-#if defined(PBL_HEALTH)
-      snprintf(buf, sizeof(buf), "%d", (int)health_service_sum_today(HealthMetricStepCount));
-#endif
-      break;
-    case ROW_HEART: {
-      label = "HEART";
-#if defined(PBL_HEALTH)
-      int hr = (int)health_service_peek_current_value(HealthMetricHeartRateBPM);
-      if (hr > 0) snprintf(buf, sizeof(buf), "%d", hr);
-#endif
-      break;
-    }
-    case ROW_BATTERY:
-      label = "BATT";
-      snprintf(buf, sizeof(buf), "%d%%", battery_state_service_peek().charge_percent);
-      break;
-  }
+  const char *label = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "HEART" : "BATT";
+  extra_value(buf, sizeof(buf));
   fill(ctx, x, 171 + dy, cw, 4, accent());
   text(ctx, x + (cw - text_width(label, 2)) / 2, 182 + dy, label, 2, th->dim);
-  column_value(ctx, x, cw, dy, buf, th->fg);
+  column_value(ctx, x, cw, dy, buf, k, th->fg);
 }
 
 static void draw_sun_layout(GContext *ctx, int w, struct tm *t) {
@@ -884,7 +875,7 @@ static void draw_sun_layout(GContext *ctx, int w, struct tm *t) {
 // picked in settings.
 static uint32_t weather_accent(bool have, int temp) {
   if (s_cfg.accent >= 0) return accent();
-  return have ? temp_color(temp) : theme()->rule;
+  return have ? temp_color(temp) : theme()->dim;
 }
 
 // The next sunrise or sunset. `rising` says which; false once the data runs out.
@@ -915,8 +906,8 @@ static void draw_sky_layout(GContext *ctx, int w, struct tm *t) {
   draw_sky_colour(ctx, w, sun_span(now), now);
 
   // Without the date row the art and the temperature grow into its space.
-  int cell = date ? 4 : 5, cols = date ? 18 : 15, rows = 17;
-  int ax = w - cols * cell - 1, ay = date ? 19 : 2;   // under the date and week
+  int cell = date ? 4 : 5, cols = date ? 19 : 16, rows = date ? 15 : 16;
+  int ax = w - cols * cell - 2, ay = date ? 24 : 4;   // under the date and week
   int cat = s_wx.fetched ? wx_category(code & ~NIGHT_BIT) : WX_CLOUD;
   for (int y = 0; y < rows; y++) {
     for (int x = 0; x < cols; x++) {
@@ -929,9 +920,9 @@ static void draw_sky_layout(GContext *ctx, int w, struct tm *t) {
   char buf[16];
   if (have) snprintf(buf, sizeof(buf), "%d\xB0", temp);
   else snprintf(buf, sizeof(buf), "--\xB0");
-  int k = date ? 5 : 6;
+  int k = 6;
   while (k > 3 && text_width(buf, k) > (date ? 104 : 96)) k--;
-  text(ctx, 6, date ? 28 : 12, buf, k, th->fg);
+  text(ctx, 6, date ? 24 : 12, buf, k, th->fg);
 
   int32_t when;
   bool rising;
@@ -968,7 +959,6 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
   int span = hi - lo < 8 ? 8 : hi - lo;
   uint32_t mark = weather_accent(ok[0], temps[0]);
 
-  fill(ctx, 4, 86, w - 7, 3, mark);
   int off = scroll_offset(w);
   char day[4], mon[4], date[16], week[6], num[3];
   strftime(day, sizeof(day), "%a", t);
@@ -978,14 +968,21 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
   snprintf(date, sizeof(date), "%s %d %s", day, t->tm_mday, mon);
   strftime(num, sizeof(num), "%V", t);
   snprintf(week, sizeof(week), "W%s", num);
-  text(ctx, 6 - off, 95, date, 2, th->fg);
-  if (s_cfg.week) text_right(ctx, w - 4 - off, 95, week, 2, mark);
+  text(ctx, 6 - off, 90, date, 2, th->fg);
+  if (s_cfg.week) text_right(ctx, w - 4 - off, 90, week, 2, mark);
 
   // Without the bottom row the bars reach further down and stand taller.
   bool row = s_cfg.row != ROW_OFF;
-  int base = row ? 190 : 208, least = row ? 16 : 20, range = row ? 22 : 36;
+  int base = row ? 189 : 208, least = row ? 18 : 24, range = row ? 26 : 38;
   int cw = (w - 4) / n;
   char buf[12];
+  // One long temperature takes the degree sign off all of them.
+  bool bare = false;
+  for (int i = 0; i < n; i++) {
+    if (!ok[i]) continue;
+    snprintf(buf, sizeof(buf), "%d\xB0", temps[i]);
+    if (text_width(buf, 2) > cw - 8) bare = true;
+  }
   for (int i = 0; i < n; i++) {
     int x = 2 + i * cw, mid = x + cw / 2;
     int height = ok[i] ? least + (temps[i] - lo) * range / span : least;
@@ -993,14 +990,16 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
     int top = base - height;
     if (ok[i]) {
       draw_icon(ctx, mid - ICON_W, top - 40, codes[i], 2);
-      snprintf(buf, sizeof(buf), "%d\xB0", temps[i]);
+      snprintf(buf, sizeof(buf), bare ? "%d" : "%d\xB0", temps[i]);
     } else {
       snprintf(buf, sizeof(buf), "--");
     }
     text(ctx, mid - text_width(buf, 2) / 2, top - 18, buf, 2, th->fg);
-    int cells = (cw - 4) / 4, bx = mid - cells * 2;
-    for (int y = top; y < base; y += 4) {
-      for (int c = 0; c < cells; c++) fill(ctx, bx + c * 4, y, 3, 3, ok[i] ? temp_color(temps[i]) : th->rule);
+    // The top dots are the temperature itself; each row below is 2 degrees colder.
+    int cells = (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 3) / 6;
+    for (int y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
+      uint32_t dot = !ok[i] ? th->rule : th->temp ? th->temp : ramp_color(celsius(temps[i]) - 2 * (rows - 1 - r));
+      for (int col = 0; col < cells; col++) round_dot(ctx, bx + col * 6, y, 5, 5, dot);
     }
     if (i) snprintf(buf, sizeof(buf), "%dH", i);
     else snprintf(buf, sizeof(buf), "NOW");
@@ -1008,13 +1007,11 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
   }
 
   if (row) {
-    fill(ctx, 0, 209, w, 228 - 209, mark);
-    bool light = GColorFromHEX(mark).g >= 2;
-    uint32_t ink = light ? 0x000000 : 0xFFFFFF;
+    fill(ctx, 4, 208, w - 8, 1, th->rule);
     char label[10], value[12];
     row_content(label, sizeof(label), value, sizeof(value));
-    text(ctx, 6 + off, 212, label, 2, ink);
-    text_right(ctx, w - 4 + off, 212, value, 2, ink);
+    text(ctx, 6 + off, 212, label, 2, mark);
+    text_right(ctx, w - 4 + off, 212, value, 2, th->fg);
   }
   draw_clock(ctx, w, 5, 6, 7);
 }
@@ -1049,6 +1046,13 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
   else snprintf(buf, sizeof(buf), "--\xB0");
   int ty = top + art_h + 6;
   text(ctx, wx + (SIDE_W - text_width(buf, 3)) / 2, ty, buf, 3, mark);
+  bool bare = false;   // one long temperature takes the degree sign off all rows
+  for (int i = 1; i <= s_cfg.hours; i++) {
+    int ht = 0, hc = 0;
+    if (!hour_at(i, &ht, &hc)) continue;
+    snprintf(buf, sizeof(buf), "%d\xB0", ht);
+    if (text_width(buf, 2) > SIDE_W - 34) bare = true;
+  }
   int rows_top = ty + 26;
   int step = (bottom - rows_top) / 3;
   for (int i = 1; i <= s_cfg.hours; i++) {
@@ -1059,8 +1063,7 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
     fill(ctx, wx + in, y, 4, 18, ok ? temp_color(ht) : th->rule);
     if (ok) {
       draw_icon(ctx, wx + 8 + in, y, hc, 2);
-      snprintf(buf, sizeof(buf), "%d\xB0", ht);
-      if (text_width(buf, 2) > SIDE_W - 34) buf[strlen(buf) - 1] = '\0';   // -12 loses its degree sign
+      snprintf(buf, sizeof(buf), bare ? "%d" : "%d\xB0", ht);
     } else {
       snprintf(buf, sizeof(buf), "--");
     }
@@ -1088,7 +1091,7 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
   int old[4] = { was / 10, was % 10, prev.tm_min / 10, prev.tm_min % 10 };
   for (int i = 0; i < 4; i++) {
     draw_digit(ctx, digits[i], old[i], cx + (i % 2) * 57, i < 2 ? top : y2, 7, py,
-               s_build_all || changed[i] ? s_frame : -1, i, i < 2 ? th->fg : mark);
+               s_build_all || changed[i] ? s_frame : -1, i, i < 2 || !have ? th->fg : mark);
   }
   draw_wipe_bar(ctx, cx, 105, top, bottom - top, mark);
 }
@@ -1119,10 +1122,7 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
   int weather_h = (row ? h - 27 : h - 4) - weather_y;
 
   draw_weather(ctx, w, weather_y, weather_h);
-  if (date) dotted_rule(ctx, w, 27);
-  dotted_rule(ctx, w, clock_y + clock_h + 3);
   if (row) {
-    dotted_rule(ctx, w, h - 23);
     draw_row(ctx, w, h - 18);
   }
   if (date) draw_date(ctx, w, &t);
@@ -1245,7 +1245,7 @@ static void sanitise(void) {
   s_cfg.date = s_cfg.date ? 1 : 0;
   s_cfg.layout = clamp(s_cfg.layout, LAYOUT_CLASSIC, LAYOUT_STACK);
   s_cfg.side = s_cfg.side ? 1 : 0;
-  s_cfg.clockfx = clamp(s_cfg.clockfx, FX_ASSEMBLE, FX_SPLIT);
+  s_cfg.clockfx = clamp(s_cfg.clockfx, FX_ASSEMBLE, FX_BOARD);
 }
 
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {

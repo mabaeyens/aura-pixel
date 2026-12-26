@@ -13,7 +13,7 @@ A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weat
 - Show one, two or three upcoming hours
 - Bottom row with sunset and sunrise, steps, battery or heart rate, or nothing
 - Optional date and week number
-- Clock effects: Assemble, Drop, Roll, Wipe, Flip dots, Split flap or a mix of them
+- Clock effects: Assemble, Drop, Roll, Wipe, Airport board or a mix of them
 - Still or animated. Shake your wrist to replay the animation and light the screen
 - Live preview on the settings page
 - Weather from your phone's location or a city you type, provided by Open-Meteo
