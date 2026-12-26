@@ -10,6 +10,7 @@
 
 enum { LAYOUT_CLASSIC, LAYOUT_SUN, LAYOUT_SKY, LAYOUT_RAMP, LAYOUT_STACK };
 enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART };
+enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_FLIP, FX_SPLIT };
 
 typedef struct {
   uint8_t animate;   // 0 still, 1 animated
@@ -21,6 +22,7 @@ typedef struct {
   uint8_t date;      // 1 shows the date row (Ramp always does)
   uint8_t layout;    // LAYOUT_*
   uint8_t side;      // Stack: 0 weather on the right, 1 on the left
+  uint8_t clockfx;   // FX_*
 } Settings;
 
 // ---- Weather -----------------------------------------------------------------
@@ -42,7 +44,7 @@ typedef struct {
 #define PKEY_SETTINGS 1
 #define PKEY_WEATHER  2
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .week = 1, .date = 1, .layout = LAYOUT_CLASSIC, .side = 0 };
+static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .week = 1, .date = 1, .layout = LAYOUT_CLASSIC, .side = 0, .clockfx = FX_ASSEMBLE };
 static Weather s_wx;
 
 // ---- Colour schemes ----------------------------------------------------------
@@ -91,6 +93,11 @@ static uint32_t temp_color(int t) {
 #define FRAMES      28   // one burst, about 2.5 s
 #define BUILD_FRAMES 8   // digit pixels assembling
 #define SCROLL_FRAMES 10
+#define CLOCK_FRAMES 10  // Drop, Roll and Wipe
+#define SCREEN_W     200
+#define FLIP_FRAMES  12  // Flip dots
+#define SPLIT_FRAMES 21  // Split flap
+#define SPLIT_FLIPS  4   // cards that fall before the digit is reached
 
 static Window *s_window;
 static Layer *s_layer;
@@ -136,25 +143,175 @@ static void dotted_rule(GContext *ctx, int w, int y) {
   for (int x = 4; x < w - 4; x += 3) fill(ctx, x, y, 1, 1, theme()->rule);
 }
 
+// ---- Motion ------------------------------------------------------------------
+
+// How far something still is from its resting place: `distance` until its turn
+// comes, `delay` frames into the burst, then easing to 0.
+static int slide(int distance, int delay) {
+  if (s_frame < 0) return 0;
+  int t = s_frame - delay;
+  if (t < 0) t = 0;
+  if (t >= SCROLL_FRAMES) return 0;
+  int left = SCROLL_FRAMES - t;
+  return distance * left * left / (SCROLL_FRAMES * SCROLL_FRAMES);
+}
+
 // ---- Clock -------------------------------------------------------------------
 
+static int clock_fx(void) {
+  static const uint8_t MIX[] = { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_FLIP, FX_SPLIT };
+  return s_cfg.clockfx != FX_MIX ? s_cfg.clockfx : MIX[(time(NULL) / 60) % ARRAY_LENGTH(MIX)];
+}
+
+static void round_dot(GContext *ctx, int x, int y, int w, int h, uint32_t c) {
+  fill(ctx, x + 1, y, w - 2, h, c);
+  fill(ctx, x, y + 1, w, h - 2, c);
+}
+
+// A flip-dot board: every cell is a disc, dark or lit. The ones that change turn
+// over in a wave from left to right, seen edge-on for one frame.
+static void draw_flip_digit(GContext *ctx, int d, int old, int x, int y, int px, int py, int build, uint32_t colour) {
+  if (s_build_all) old = -1;   // a shake writes the whole time onto a blank board
+  for (int row = 0; row < 11; row++) {
+    for (int col = 0; col < 7; col++) {
+      int bit = 64 >> col, dot = x + col * px, top = y + row * py;
+      bool on = BIG_DIGITS[d][row] & bit;
+      if (build >= 0) {
+        bool was = old >= 0 && (BIG_DIGITS[old][row] & bit);
+        int turn = dot * 8 / SCREEN_W + hash(row, col) % 3;
+        if (build == turn && was != on) {
+          fill(ctx, dot, top + py / 2 - 1, px - 1, 2, colour);
+          continue;
+        }
+        if (build < turn) on = was;
+      }
+      if (on) round_dot(ctx, dot, top, px - 1, py - 1, colour);
+      else if (s_frame < FLIP_FRAMES - 2) round_dot(ctx, dot, top, px - 1, py - 1, theme()->rule);
+      else fill(ctx, dot + 1, top + 1, px - 3, py - 3, theme()->rule);   // fading out
+    }
+  }
+}
+
+// The digit's dots, moved down by `shift` cells and cut to the cell rows of the
+// digit, drawing only those whose left edge is in [from, to).
+static void draw_dots(GContext *ctx, int d, int x, int y, int px, int py, int shift, int from, int to, uint32_t colour) {
+  for (int row = 0; row < 11; row++) {
+    int at = row + shift;
+    if (at < 0 || at > 10) continue;
+    for (int col = 0; col < 7; col++) {
+      int dot = x + col * px;
+      if (!(BIG_DIGITS[d][row] & (64 >> col)) || dot < from || dot >= to) continue;
+      fill(ctx, dot, y + at * py, px - 1, py - 1, colour);
+    }
+  }
+}
+
+// The dots of one half of a digit, squashed towards the hinge at `mid` to
+// `tall` thirds of their height.
+static void draw_half(GContext *ctx, int d, int x, int y, int px, int py, int mid, bool upper, int tall, uint32_t colour) {
+  for (int row = 0; row < 11; row++) {
+    int from = y + row * py, to = from + py - 1;
+    if (upper) { if (to > mid) to = mid; }
+    else if (from < mid) from = mid;
+    if (to <= from) continue;
+    int top = mid + (from - mid) * tall / 3, high = mid + (to - mid) * tall / 3 - top;
+    if (high < 1) high = 1;
+    for (int col = 0; col < 7; col++) {
+      if (BIG_DIGITS[d][row] & (64 >> col)) fill(ctx, x + col * px, top, px - 1, high, colour);
+    }
+  }
+}
+
+// A split-flap card. The digit runs through the ones before it, each step a flap
+// that falls from the top half and lands on the bottom one.
+static void draw_split_digit(GContext *ctx, int d, int old, int x, int y, int px, int py, int build, int seed, uint32_t colour) {
+  int width = 7 * px - 1, height = 11 * py - 1, half = height / 2, mid = y + half;
+  uint32_t card = theme()->rule;
+  fill(ctx, x - 1, y - 2, width + 2, height + 4, card);
+
+  int t = build < 0 ? 3 * SPLIT_FLIPS : build - 2 * seed;   // left to right
+  int step = t < 0 ? 0 : t / 3, part = t < 0 ? -1 : t % 3;
+  if (step >= SPLIT_FLIPS) {
+    draw_half(ctx, d, x, y, px, py, mid, true, 3, colour);
+    draw_half(ctx, d, x, y, px, py, mid, false, 3, colour);
+  } else {
+    int next = (d + 10 - (SPLIT_FLIPS - 1) + step) % 10;
+    int prev = step ? (next + 9) % 10 : old >= 0 ? old : (next + 9) % 10;
+    if (part < 0) next = prev;   // waiting its turn
+    draw_half(ctx, next, x, y, px, py, mid, true, 3, colour);
+    draw_half(ctx, prev, x, y, px, py, mid, false, 3, colour);
+    int flap = half * 2 / 3;
+    if (part == 0) {
+      fill(ctx, x - 1, mid - flap, width + 2, flap, card);
+      draw_half(ctx, prev, x, y, px, py, mid, true, 2, colour);
+      fill(ctx, x - 1, mid - flap, width + 2, 1, theme()->dim);
+    } else if (part == 1) {
+      fill(ctx, x - 1, mid - 2, width + 2, 4, theme()->dim);
+    } else if (part == 2) {
+      fill(ctx, x - 1, mid, width + 2, flap, card);
+      draw_half(ctx, next, x, y, px, py, mid, false, 2, colour);
+      fill(ctx, x - 1, mid + flap, width + 2, 1, theme()->dim);
+    }
+  }
+  fill(ctx, x - 1, mid - 1, width + 2, 2, theme()->bg);   // the hinge
+}
+
 // Dot-matrix digits: 7 x 11 cells of px by py, each dot one pixel short of its
-// cell. While `build` is in 0..BUILD_FRAMES the dots fly in from a scatter.
-static void draw_digit(GContext *ctx, int d, int x, int y, int px, int py, int build, int seed, uint32_t colour) {
+// cell. `build` is the burst frame while the digit is changing, -1 otherwise;
+// `old` is the digit it replaces, or -1.
+static void draw_digit(GContext *ctx, int d, int old, int x, int y, int px, int py, int build, int seed, uint32_t colour) {
+  int fx = clock_fx();
+  if (fx == FX_FLIP && s_frame >= 0 && s_frame < FLIP_FRAMES) {
+    // the whole board shows while it flips, unchanged digits too
+    draw_flip_digit(ctx, d, old, x, y, px, py, build, colour);
+    return;
+  }
+  if (fx == FX_SPLIT && s_frame >= 0 && s_frame < SPLIT_FRAMES) {
+    draw_split_digit(ctx, d, old, x, y, px, py, build, seed, colour);
+    return;
+  }
+  bool moving = fx != FX_FLIP && fx != FX_SPLIT && build >= 0 && build < (fx == FX_ASSEMBLE ? BUILD_FRAMES : CLOCK_FRAMES);
+  if (moving && fx == FX_ROLL) {
+    // The old digit rolls up and out, the new one follows from below.
+    int shift = build * 12 / CLOCK_FRAMES;
+    if (old >= 0) draw_dots(ctx, old, x, y, px, py, -shift, 0, SCREEN_W, colour);
+    draw_dots(ctx, d, x, y, px, py, 12 - shift, 0, SCREEN_W, colour);
+    return;
+  }
+  if (moving && fx == FX_WIPE) {
+    int edge = build * SCREEN_W / CLOCK_FRAMES;
+    draw_dots(ctx, d, x, y, px, py, 0, 0, edge, colour);
+    if (old >= 0) draw_dots(ctx, old, x, y, px, py, 0, edge + 6, SCREEN_W, colour);
+    return;
+  }
   for (int row = 0; row < 11; row++) {
     for (int col = 0; col < 7; col++) {
       if (!(BIG_DIGITS[d][row] & (64 >> col))) continue;
       int dx = 0, dy = 0;
-      if (build >= 0 && build < BUILD_FRAMES) {
+      if (moving && fx == FX_ASSEMBLE) {
+        // the dots fly in from a scatter
         int h = hash(seed * 100 + row, col);
         int left = BUILD_FRAMES - build;
         if (h % 4 == 0 && build < 2) continue;
         dx = (h % 15 - 7) * left / 3;
         dy = ((h >> 4) % 15 - 7) * left / 3;
+      } else if (moving) {
+        // Drop: they fall into place, bottom rows first
+        int t = build - (col / 2 + (10 - row) / 4);
+        if (t < 0) continue;
+        int left = t < 5 ? 5 - t : 0;
+        dy = -(left * left) * (y + 11 * py) / 25;
       }
       fill(ctx, x + col * px + dx, y + row * py + dy, px - 1, py - 1, colour);
     }
   }
+}
+
+// The bar that uncovers the new time in the Wipe effect.
+static void draw_wipe_bar(GContext *ctx, int x, int w, int y, int h, uint32_t colour) {
+  if (clock_fx() != FX_WIPE || s_frame < 0 || s_frame >= CLOCK_FRAMES) return;
+  int edge = s_frame * SCREEN_W / CLOCK_FRAMES + 2;
+  if (edge >= x && edge < x + w) fill(ctx, edge, y, 3, h, colour);
 }
 
 static void draw_clock(GContext *ctx, int w, int y, int px, int py) {
@@ -176,9 +333,11 @@ static void draw_clock(GContext *ctx, int w, int y, int px, int py) {
     }
     int j = i + offset;
     bool changed = s_build_all || j < 0 || s_prev[j] != s_time[i];
-    draw_digit(ctx, s_time[i] - '0', x, y, px, py, changed ? s_frame : -1, i, theme()->fg);
+    int old = (j >= 0 && s_prev[j] >= '0' && s_prev[j] <= '9') ? s_prev[j] - '0' : -1;
+    draw_digit(ctx, s_time[i] - '0', old, x, y, px, py, changed ? s_frame : -1, i, theme()->fg);
     x += dw + sp;
   }
+  draw_wipe_bar(ctx, 0, w, y, 11 * py - 1, accent());
 }
 
 // ---- Weather art -------------------------------------------------------------
@@ -379,13 +538,14 @@ static void draw_weather(GContext *ctx, int w, int top, int height) {
     int temp = 0, code = 0;
     bool ok = hour_at(n + 1, &temp, &code);
     snprintf(buf, sizeof(buf), "%dH", n + 1);
-    text(ctx, left, y + 2, buf, 2, theme()->dim);
+    int in = slide(w - left, 2 + 2 * n);
+    text(ctx, left + in, y + 2, buf, 2, theme()->dim);
     if (ok) {
-      draw_icon(ctx, left + 26, y, code, 2);
+      draw_icon(ctx, left + 26 + in, y, code, 2);
       snprintf(buf, sizeof(buf), "%d\xB0", temp);
-      text_right(ctx, right, y + 2, buf, 2, temp_color(temp));
+      text_right(ctx, right + in, y + 2, buf, 2, temp_color(temp));
     } else {
-      text_right(ctx, right, y + 2, "--", 2, theme()->dim);
+      text_right(ctx, right + in, y + 2, "--", 2, theme()->dim);
     }
   }
 }
@@ -393,11 +553,7 @@ static void draw_weather(GContext *ctx, int w, int top, int height) {
 // ---- Date row and bottom row -------------------------------------------------
 
 // How far a scrolling row still is from its resting place.
-static int scroll_offset(int w) {
-  if (s_frame < 0 || s_frame >= SCROLL_FRAMES) return 0;
-  int left = SCROLL_FRAMES - s_frame;
-  return w * left * left / (SCROLL_FRAMES * SCROLL_FRAMES);
-}
+static int scroll_offset(int w) { return slide(w, 0); }
 
 static void upcase(char *s) {
   for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s -= 32;
@@ -415,7 +571,7 @@ static void draw_date(GContext *ctx, int w, struct tm *t) {
 
   int off = scroll_offset(w);
   text(ctx, 6 - off, 6, date, 2, theme()->fg);
-  if (s_cfg.week) text_right(ctx, w - 4 + off, 6, week, 2, accent());
+  if (s_cfg.week) text_right(ctx, w - 4 - off, 6, week, 2, accent());
 }
 
 static void format_clock(time_t when, char *out, size_t size) {
@@ -652,9 +808,9 @@ static void draw_sun_path(GContext *ctx, int w) {
 // ---- Columns -----------------------------------------------------------------
 
 // The largest scale, up to 3, at which `s` fits in `width`.
-static void column_value(GContext *ctx, int x, int width, const char *s, uint32_t colour) {
+static void column_value(GContext *ctx, int x, int width, int dy, const char *s, uint32_t colour) {
   int k = text_width(s, 3) <= width ? 3 : 2;
-  text(ctx, x + (width - text_width(s, k)) / 2, k == 3 ? 204 : 207, s, k, colour);
+  text(ctx, x + (width - text_width(s, k)) / 2, (k == 3 ? 204 : 207) + dy, s, k, colour);
 }
 
 static void draw_columns(GContext *ctx, int w) {
@@ -664,29 +820,30 @@ static void draw_columns(GContext *ctx, int w) {
   if (extra && hours > 2) hours = 2;   // steps, battery or heart take a column
   int n = hours + (extra ? 1 : 0);
   int cw = (w - 8 - 3 * (n - 1)) / n;
-  int off = scroll_offset(w);
   char buf[12];
 
   for (int i = 0; i < hours; i++) {
-    int x = 4 + i * (cw + 3) + off;
+    int x = 4 + i * (cw + 3);
+    int dy = slide(60, 2 * i);
     int temp = 0, code = 0;
     bool ok = hour_at(i + 1, &temp, &code);
-    fill(ctx, x, 171, cw, 4, ok ? temp_color(temp) : th->rule);
+    fill(ctx, x, 171 + dy, cw, 4, ok ? temp_color(temp) : th->rule);
     snprintf(buf, sizeof(buf), "%dH", i + 1);
     int head = text_width(buf, 2) + 6 + ICON_W * 2;
     int hx = x + (cw - head) / 2;
-    text(ctx, hx, 182, buf, 2, th->dim);
+    text(ctx, hx, 182 + dy, buf, 2, th->dim);
     if (ok) {
-      draw_icon(ctx, hx + text_width(buf, 2) + 6, 180, code, 2);
+      draw_icon(ctx, hx + text_width(buf, 2) + 6, 180 + dy, code, 2);
       snprintf(buf, sizeof(buf), "%d\xB0", temp);
     } else {
       snprintf(buf, sizeof(buf), "--");
     }
-    column_value(ctx, x, cw, buf, th->fg);
+    column_value(ctx, x, cw, dy, buf, th->fg);
   }
 
   if (!extra) return;
-  int x = 4 + hours * (cw + 3) + off;
+  int x = 4 + hours * (cw + 3);
+  int dy = slide(60, 2 * hours);
   const char *label = "";
   snprintf(buf, sizeof(buf), "--");
   switch (s_cfg.row) {
@@ -709,9 +866,9 @@ static void draw_columns(GContext *ctx, int w) {
       snprintf(buf, sizeof(buf), "%d%%", battery_state_service_peek().charge_percent);
       break;
   }
-  fill(ctx, x, 171, cw, 4, accent());
-  text(ctx, x + (cw - text_width(label, 2)) / 2, 182, label, 2, th->dim);
-  column_value(ctx, x, cw, buf, th->fg);
+  fill(ctx, x, 171 + dy, cw, 4, accent());
+  text(ctx, x + (cw - text_width(label, 2)) / 2, 182 + dy, label, 2, th->dim);
+  column_value(ctx, x, cw, dy, buf, th->fg);
 }
 
 static void draw_sun_layout(GContext *ctx, int w, struct tm *t) {
@@ -822,7 +979,7 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
   strftime(num, sizeof(num), "%V", t);
   snprintf(week, sizeof(week), "W%s", num);
   text(ctx, 6 - off, 95, date, 2, th->fg);
-  if (s_cfg.week) text_right(ctx, w - 4 + off, 95, week, 2, mark);
+  if (s_cfg.week) text_right(ctx, w - 4 - off, 95, week, 2, mark);
 
   // Without the bottom row the bars reach further down and stand taller.
   bool row = s_cfg.row != ROW_OFF;
@@ -832,6 +989,7 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
   for (int i = 0; i < n; i++) {
     int x = 2 + i * cw, mid = x + cw / 2;
     int height = ok[i] ? least + (temps[i] - lo) * range / span : least;
+    height -= slide(height, 2 * i);
     int top = base - height;
     if (ok[i]) {
       draw_icon(ctx, mid - ICON_W, top - 40, codes[i], 2);
@@ -897,15 +1055,16 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
     int y = rows_top + (i - 1) * step + (step - 18) / 2;
     int ht = 0, hc = 0;
     bool ok = hour_at(i, &ht, &hc);
-    fill(ctx, wx, y, 4, 18, ok ? temp_color(ht) : th->rule);
+    int in = (left ? -1 : 1) * slide(SIDE_W + 8, 2 * i);
+    fill(ctx, wx + in, y, 4, 18, ok ? temp_color(ht) : th->rule);
     if (ok) {
-      draw_icon(ctx, wx + 8, y, hc, 2);
+      draw_icon(ctx, wx + 8 + in, y, hc, 2);
       snprintf(buf, sizeof(buf), "%d\xB0", ht);
       if (text_width(buf, 2) > SIDE_W - 34) buf[strlen(buf) - 1] = '\0';   // -12 loses its degree sign
     } else {
       snprintf(buf, sizeof(buf), "--");
     }
-    text_right(ctx, wx + SIDE_W, y + 2, buf, 2, th->fg);
+    text_right(ctx, wx + SIDE_W + in, y + 2, buf, 2, th->fg);
   }
 
   if (row) {
@@ -922,10 +1081,16 @@ static void draw_stack_layout(GContext *ctx, int w, struct tm *t) {
   if (!clock_is_24h_style()) { hour %= 12; if (hour == 0) hour = 12; }
   int digits[4] = { hour / 10, hour % 10, t->tm_min / 10, t->tm_min % 10 };
   bool changed[4] = { t->tm_min == 0, t->tm_min == 0, t->tm_min % 10 == 0, true };
+  time_t before = time(NULL) - 60;
+  struct tm prev = *localtime(&before);
+  int was = prev.tm_hour;
+  if (!clock_is_24h_style()) { was %= 12; if (was == 0) was = 12; }
+  int old[4] = { was / 10, was % 10, prev.tm_min / 10, prev.tm_min % 10 };
   for (int i = 0; i < 4; i++) {
-    draw_digit(ctx, digits[i], cx + (i % 2) * 57, i < 2 ? top : y2, 7, py,
+    draw_digit(ctx, digits[i], old[i], cx + (i % 2) * 57, i < 2 ? top : y2, 7, py,
                s_build_all || changed[i] ? s_frame : -1, i, i < 2 ? th->fg : mark);
   }
+  draw_wipe_bar(ctx, cx, 105, top, bottom - top, mark);
 }
 
 // ---- Face --------------------------------------------------------------------
@@ -1080,6 +1245,7 @@ static void sanitise(void) {
   s_cfg.date = s_cfg.date ? 1 : 0;
   s_cfg.layout = clamp(s_cfg.layout, LAYOUT_CLASSIC, LAYOUT_STACK);
   s_cfg.side = s_cfg.side ? 1 : 0;
+  s_cfg.clockfx = clamp(s_cfg.clockfx, FX_ASSEMBLE, FX_SPLIT);
 }
 
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
@@ -1094,6 +1260,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   if ((tp = dict_find(iter, MESSAGE_KEY_SHOW_DATE))) { s_cfg.date = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_LAYOUT)))    { s_cfg.layout = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_SIDE)))      { s_cfg.side = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_CLOCK_FX)))  { s_cfg.clockfx = tuple_int(tp); settings = true; }
   if (settings) {
     sanitise();
     persist_write_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));

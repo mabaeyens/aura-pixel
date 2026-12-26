@@ -13,4 +13,6 @@
 
 - Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
 - Real-watch check of the five layouts and their toggles.
+- 2026-12-26 Added clock effects (including Flip dots and Split flap), a live preview on the settings page, a build number, store screenshots and the listing banner.
+- Real-watch check of the clock effects and their speed, then pick the default.
 - Store screenshots.

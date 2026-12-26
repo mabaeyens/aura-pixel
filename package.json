@@ -79,7 +79,8 @@
       "SHOW_WEEK",
       "SHOW_DATE",
       "LAYOUT",
-      "SIDE"
+      "SIDE",
+      "CLOCK_FX"
     ],
     "resources": {
       "media": [

@@ -4,6 +4,7 @@
 # Feel free to customize this to your needs.
 #
 import os.path
+import re
 
 top = '.'
 out = 'build'
@@ -23,8 +24,17 @@ def configure(ctx):
     ctx.load('pebble_sdk')
 
 
+def next_build_number(ctx):
+    """One higher on every build; the settings page shows it."""
+    node = ctx.path.make_node('src/pkjs/build.js')
+    found = re.search(r'\d+', node.read()) if os.path.exists(node.abspath()) else None
+    node.write('// Written by wscript on every build.\nmodule.exports = %d;\n' % (int(found.group()) + 1 if found else 1))
+
+
 def build(ctx):
     ctx.load('pebble_sdk')
+    if ctx.cmd == 'build':
+        next_build_number(ctx)
 
     build_worker = os.path.exists('worker_src')
     binaries = []

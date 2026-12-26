@@ -27,6 +27,9 @@ module.exports = [
       { "type": "select", "messageKey": "ACCENT", "label": "Accent", "defaultValue": "-1", "options": ACCENTS },
       { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
         "options": [{ "label": "Still", "value": "0" }, { "label": "Animated", "value": "1" }] },
+      { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "0",
+        "options": [{ "label": "Assemble", "value": "0" }, { "label": "Drop", "value": "1" }, { "label": "Roll", "value": "2" },
+          { "label": "Wipe", "value": "3" }, { "label": "Flip dots", "value": "5" }, { "label": "Split flap", "value": "6" }, { "label": "Mix (changes each minute)", "value": "4" }] },
       { "type": "text", "defaultValue": "Animated plays for a few seconds on each new minute and on a shake. Still uses less battery. A shake also lights the screen for 3 seconds." }
     ]
   },
@@ -68,7 +71,7 @@ module.exports = [
   {
     "type": "section",
     "items": [
-      { "type": "text", "defaultValue": "Aura Pixel v" + pkg.version,
+      { "type": "text", "defaultValue": "Aura Pixel v" + pkg.version + ", build " + require('./build'),
         "attributes": { "style": "text-align:center;color:#8aa0b6;font-size:12px;" } }
     ]
   },
