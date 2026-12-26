@@ -55,6 +55,8 @@ typedef struct {
   bool festive;       // snow and a tree in the weather panel
 } Theme;
 
+enum { THEME_MONO = 5, THEME_PAPER = 6 };
+
 static const Theme THEMES[] = {
   // bg       fg        dim       rule      accent    panel     sun       cloud     water     moon      temp
   { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF5555, 0x000055, 0xFFFF00, 0xFFFFFF, 0x55AAFF, 0xFFFFAA, 0, false },        // Aura
@@ -63,7 +65,7 @@ static const Theme THEMES[] = {
   { 0x550055, 0xFFFFAA, 0xFFAAAA, 0xAA0055, 0xFF5500, 0xAA0055, 0xFFFF00, 0xFFAAAA, 0xFFAA00, 0xFFFFAA, 0xFFAA00, false },// Sunset
   { 0x000000, 0x00FFFF, 0xFF55FF, 0x5500AA, 0xFF00AA, 0x000000, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0xFFFFAA, 0xAAFF00, false },// Neon
   { 0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFFFFFF, 0x000000, 0xFFFFFF, 0xAAAAAA, 0xAAAAAA, 0xFFFFFF, 0xFFFFFF, false },// Mono
-  { 0xFFFFFF, 0x000000, 0x555555, 0xAAAAAA, 0xFF5500, 0x55AAFF, 0xFFAA00, 0xFFFFFF, 0x0000AA, 0x5555AA, 0x000000, false },// Paper
+  { 0xFFFFFF, 0x000000, 0x555555, 0xAAAAAA, 0xFF5500, 0x0000AA, 0xFFFF00, 0xFFFFFF, 0x55AAFF, 0x5555AA, 0x000000, false },// Paper
 };
 
 static const uint32_t ACCENTS[] = {
@@ -455,6 +457,8 @@ static void draw_weather_dots(GContext *ctx, int x0, int y0, int pitch, int code
   compose_art(g, cat, code & NIGHT_BIT, s_frame < 0 ? 0 : s_frame);
   uint32_t ink[] = { 0, th->sun, th->fg == 0 ? 0xFFFFAA : th->moon, th->cloud, th->water,
                      th->water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500 };
+  // In Paper the art is on deep blue or light blue, so rain and the far cloud are paler.
+  if (s_cfg.theme == THEME_PAPER) ink[INK_BACK] = ink[INK_WATER] = 0xAAFFFF;
   for (int y = 0; y < ART_N; y++) {
     for (int x = 0; x < ART_N; x++) {
       if (g[y][x]) round_dot(ctx, x0 + x * pitch, y0 + y * pitch, pitch - 1, pitch - 1, ink[g[y][x]]);
@@ -484,13 +488,18 @@ static void draw_icon(GContext *ctx, int x, int y, int code, int k) {
   const Theme *th = theme();
   const Icon *icon = &ICONS[id];
   uint32_t sky = (night && cat != WX_STORM) ? th->moon : th->sun;
-  uint32_t cloud = th->cloud == th->bg ? th->fg : th->cloud;   // white clouds on the Paper scheme
+  uint32_t cloud = th->cloud, water = th->water;
+  if (s_cfg.theme == THEME_PAPER) {   // the icons sit on white, unlike the art
+    sky = (night && cat != WX_STORM) ? 0x5500AA : 0xFF5500;
+    cloud = 0x555555;
+    water = 0x0055AA;
+  }
   for (int r = 0; r < ICON_H; r++) {
     for (int i = 0; i < ICON_W; i++) {
       uint16_t bit = 1 << (ICON_W - 1 - i);
       if (icon->cloud[r] & bit) fill(ctx, x + i * k, y + r * k, k, k, cloud);
       else if (icon->sky[r] & bit) fill(ctx, x + i * k, y + r * k, k, k, sky);
-      else if (icon->water[r] & bit) fill(ctx, x + i * k, y + r * k, k, k, th->water);
+      else if (icon->water[r] & bit) fill(ctx, x + i * k, y + r * k, k, k, water);
     }
   }
 }
@@ -686,7 +695,7 @@ static Span sun_span(int32_t now) {
 // The Aura scheme paints the sky by the sun; the others have their own colour.
 static void draw_sky_colour(GContext *ctx, int w, Span span, int32_t now) {
   if (s_cfg.theme != 0) {
-    fill(ctx, 0, 0, w, SKY_H, theme()->panel);
+    fill(ctx, 0, 0, w, SKY_H, s_cfg.theme == THEME_PAPER ? 0x55AAFF : theme()->panel);
     return;
   }
   static const uint32_t DAY[3]   = { 0x0000AA, 0x0055AA, 0x0055FF };
@@ -742,8 +751,9 @@ static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t, 
       if (snow) {
         round_dot(ctx, x, y, 4, 4, 0xFFFFFF);
       } else {
-        fill(ctx, x + 2, y, 3, 3, th->water);
-        fill(ctx, x, y + 4, 3, 3, th->water);
+        uint32_t rain = s_cfg.theme == THEME_PAPER ? 0x0000AA : th->water;
+        fill(ctx, x + 2, y, 3, 3, rain);
+        fill(ctx, x, y + 4, 3, 3, rain);
       }
     }
   }
@@ -1075,7 +1085,7 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
     // The top dots are the temperature itself; each row below is 2 degrees colder.
     int cells = n == 2 ? 8 : (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 3) / 6;
     for (int y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
-      uint32_t dot = !ok[i] ? th->rule : th->temp ? th->temp : ramp_color(celsius(temps[i]) - 2 * (rows - 1 - r));
+      uint32_t dot = !ok[i] ? th->rule : s_cfg.theme == THEME_MONO ? th->temp : ramp_color(celsius(temps[i]) - 2 * (rows - 1 - r));
       for (int col = 0; col < cells; col++) round_dot(ctx, bx + col * 6, y, 5, 5, dot);
     }
     if (i) snprintf(buf, sizeof(buf), "%dH", i);

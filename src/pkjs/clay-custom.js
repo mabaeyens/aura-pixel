@@ -126,13 +126,14 @@ module.exports = function clayCustom() {
     [0x550055, 0xFFFFAA, 0xFFAAAA, 0xAA0055, 0xFF5500, 0xAA0055, 0xFFFF00, 0xFFAAAA, 0xFFAA00, 0xFFFFAA, 0xFFAA00, 0],
     [0x000000, 0x00FFFF, 0xFF55FF, 0x5500AA, 0xFF00AA, 0x000000, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0xFFFFAA, 0xAAFF00, 0],
     [0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFFFFFF, 0x000000, 0xFFFFFF, 0xAAAAAA, 0xAAAAAA, 0xFFFFFF, 0xFFFFFF, 0],
-    [0xFFFFFF, 0x000000, 0x555555, 0xAAAAAA, 0xFF5500, 0x55AAFF, 0xFFAA00, 0xFFFFFF, 0x0000AA, 0x5555AA, 0x000000, 0]
+    [0xFFFFFF, 0x000000, 0x555555, 0xAAAAAA, 0xFF5500, 0x0000AA, 0xFFFF00, 0xFFFFFF, 0x55AAFF, 0x5555AA, 0x000000, 0]
   ].map(function (t) {
     return { bg: t[0], fg: t[1], dim: t[2], rule: t[3], accent: t[4], panel: t[5], sun: t[6],
              cloud: t[7], water: t[8], moon: t[9], temp: t[10], festive: !!t[11] };
   });
   var ACCENT = [0xFF5555, 0xFF5500, 0xFFAA00, 0xAAFF00, 0x00AA55, 0x00FFFF, 0x55AAFF, 0xAA55FF, 0xFF00AA, 0xFFAAFF];
 
+  var THEME_MONO = 5, THEME_PAPER = 6;
   var NIGHT = 0x80, TEMP_BIAS = 100, HOURLY = 8;
   var FRAMES = 28, BUILD_FRAMES = 8, SCROLL_FRAMES = 10, CLOCK_FRAMES = 10, FRAME_MS = 90;
   var W = 200, H = 228, SKY_H = 88, SIDE_W = 72, ICON_W = 12, ICON_H = 9;
@@ -473,6 +474,7 @@ module.exports = function clayCustom() {
     composeArt(g, category(code & ~NIGHT), code & NIGHT, frame < 0 ? 0 : frame);
     var inks = [0, th.sun, th.fg === 0 ? 0xFFFFAA : th.moon, th.cloud, th.water,
                 th.water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500];
+    if (S.theme === THEME_PAPER) { inks[INK_BACK] = inks[INK_WATER] = 0xAAFFFF; }
     for (var y = 0; y < ART_N; y++) {
       for (var x = 0; x < ART_N; x++) {
         if (g[y][x]) { roundDot(x0 + x * pitch, y0 + y * pitch, pitch - 1, pitch - 1, inks[g[y][x]]); }
@@ -494,13 +496,18 @@ module.exports = function clayCustom() {
     if (night && cat === SHOWERS) { id = 10; }
     var th = theme(), icon = ICONS[id];
     var sky = (night && cat !== STORM) ? th.moon : th.sun;
-    var cloud = th.cloud === th.bg ? th.fg : th.cloud;
+    var cloud = th.cloud, water = th.water;
+    if (S.theme === THEME_PAPER) {
+      sky = (night && cat !== STORM) ? 0x5500AA : 0xFF5500;
+      cloud = 0x555555;
+      water = 0x0055AA;
+    }
     for (var r = 0; r < ICON_H; r++) {
       for (var i = 0; i < ICON_W; i++) {
         var bit = 1 << (ICON_W - 1 - i);
         if (icon[1][r] & bit) { fill(x + i * k, y + r * k, k, k, cloud); }
         else if (icon[0][r] & bit) { fill(x + i * k, y + r * k, k, k, sky); }
-        else if (icon[2][r] & bit) { fill(x + i * k, y + r * k, k, k, th.water); }
+        else if (icon[2][r] & bit) { fill(x + i * k, y + r * k, k, k, water); }
       }
     }
   }
@@ -640,7 +647,7 @@ module.exports = function clayCustom() {
   }
 
   function skyColour(span) {
-    if (S.theme !== 0) { fill(0, 0, W, SKY_H, theme().panel); return; }
+    if (S.theme !== 0) { fill(0, 0, W, SKY_H, S.theme === THEME_PAPER ? 0x55AAFF : theme().panel); return; }
     var c = [0x0000AA, 0x0055AA, 0x0055FF];
     if (span) {
       if (NOW - span.from < TWILIGHT || span.to - NOW < TWILIGHT) { c = [0x550055, 0xAA0055, 0xFF5500]; }
@@ -676,7 +683,7 @@ module.exports = function clayCustom() {
         y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
         if ((S.date && y < 24) || y > SKY_H - 20 || inside(keep, x, y)) { continue; }
         if (snow) { roundDot(x, y, 4, 4, 0xFFFFFF); }
-        else { fill(x + 2, y, 3, 3, th.water); fill(x, y + 4, 3, 3, th.water); }
+        else { var rain = S.theme === THEME_PAPER ? 0x0000AA : th.water; fill(x + 2, y, 3, 3, rain); fill(x, y + 4, 3, 3, rain); }
       }
     }
     if (cat === FOG) {
@@ -886,7 +893,7 @@ module.exports = function clayCustom() {
       text(mid - div(textWidth(buf, 2), 2), top - 18, buf, 2, th.fg);
       var cells = n === 2 ? 8 : div(cw - 4, 6), bx = mid - cells * 3, rows = div(height + 3, 6);
       for (var y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
-        var dot = !w ? th.rule : th.temp ? th.temp : rampColour(celsius(w.temp) - 2 * (rows - 1 - r));
+        var dot = !w ? th.rule : S.theme === THEME_MONO ? th.temp : rampColour(celsius(w.temp) - 2 * (rows - 1 - r));
         for (var col = 0; col < cells; col++) { roundDot(bx + col * 6, y, 5, 5, dot); }
       }
       buf = i ? i + 'H' : 'NOW';
