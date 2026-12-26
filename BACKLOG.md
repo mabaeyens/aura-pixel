@@ -19,6 +19,8 @@
 
 ## Pending
 
+- Decide whether to make the listing public, after giving Limmat time to reply. Then replace Coming soon on askmira.es with the store link.
+- Confirm the description on the dashboard is the current one (`docs/store/listing.md`).
 - Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
 - Real-watch check of the five layouts and their toggles.
 - Real-watch check of the clock effects and their speed, then pick the default.
@@ -27,7 +29,7 @@
 
 ## Notes
 
-- Never run `pebble publish` for this face while the hold stands: it sends `visible` and `isPublished` as true whatever the flags say, and it cannot upload a banner. Use the web dashboard. Not checked: whether the dashboard offers Hidden before the first submit.
+- `pebble publish --pbw build/aura-pixel.pbw --non-interactive` adds a release to the existing Hidden listing and leaves it hidden. It needs a new version number each time, and cannot change the banner or description (dashboard only). Only the new-app path forces a listing public, so check that the listing id resolves first and check visibility after.
 - The settings preview (`src/pkjs/clay-custom.js`) is a JavaScript copy of the drawing code in `src/c/aura-pixel.c`. Change both together.
 - `wscript` raises the number in `src/pkjs/build.js` on every build, and the settings page shows it.
-- The clock effects and the preview have not been tried on a real watch or phone. Airport board has not run in the emulator either.
+- The clock effects and the preview have not been tried on a real watch or phone. Battery saver has only run in the emulator.
