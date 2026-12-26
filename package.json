@@ -1,0 +1,91 @@
+{
+  "name": "aura-pixel",
+  "author": "Miguel Angel Baeyens",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {
+    "pebble-clay": "^1.0.4"
+  },
+  "pebble": {
+    "displayName": "Aura Pixel",
+    "uuid": "e1e17f98-4a45-4dfa-a00b-4c1330deea2d",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "capabilities": [
+      "configurable",
+      "location",
+      "health"
+    ],
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com"
+          ]
+        },
+        "reason": "To get the weather forecast",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "geocoding-api.open-meteo.com"
+          ]
+        },
+        "reason": "To search for a city in settings",
+        "required": false
+      },
+      {
+        "name": "Location",
+        "reason": "To show the weather where you are",
+        "required": false
+      },
+      {
+        "name": "Health",
+        "reason": "To show your steps or heart rate",
+        "required": false
+      }
+    ],
+    "targetPlatforms": [
+      "emery"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "messageKeys": [
+      "ANIMATE",
+      "HOURS",
+      "ROW",
+      "THEME",
+      "ACCENT",
+      "UNITS",
+      "SEARCH",
+      "CITY",
+      "USE_GPS",
+      "LAT",
+      "LON",
+      "REQUEST",
+      "WX_TEMP",
+      "WX_CODE",
+      "WX_HOURLY",
+      "WX_BASE",
+      "WX_SUN",
+      "WX_UNIT"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMG_MENU_ICON",
+          "file": "images/menu-icon.png",
+          "menuIcon": true
+        }
+      ]
+    }
+  }
+}

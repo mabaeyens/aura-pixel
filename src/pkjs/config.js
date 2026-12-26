@@ -1,0 +1,68 @@
+var pkg = require('../../package.json');
+
+// Values are indexes into the tables in src/c/aura-pixel.c.
+var THEMES = [
+  { "label": "Aura", "value": "0" },
+  { "label": "Christmas", "value": "1" },
+  { "label": "Ocean", "value": "2" },
+  { "label": "Sunset", "value": "3" },
+  { "label": "Neon", "value": "4" },
+  { "label": "Mono", "value": "5" },
+  { "label": "Paper (light)", "value": "6" }
+];
+
+var ACCENTS = [{ "label": "Scheme default", "value": "-1" }].concat(
+  ['Red', 'Orange', 'Amber', 'Lime', 'Green', 'Cyan', 'Blue', 'Violet', 'Magenta', 'Pink']
+    .map(function (name, i) { return { "label": name, "value": String(i) }; }));
+
+module.exports = [
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Look" },
+      { "type": "select", "messageKey": "THEME", "label": "Colour scheme", "defaultValue": "0", "options": THEMES },
+      { "type": "select", "messageKey": "ACCENT", "label": "Accent", "defaultValue": "-1", "options": ACCENTS },
+      { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
+        "options": [{ "label": "Still", "value": "0" }, { "label": "Animated", "value": "1" }] },
+      { "type": "text", "defaultValue": "Animated plays for a few seconds on each new minute and on a wrist flick. Still uses less battery." }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Content" },
+      { "type": "select", "messageKey": "HOURS", "label": "Forecast hours", "defaultValue": "3",
+        "options": [{ "label": "1", "value": "1" }, { "label": "2", "value": "2" }, { "label": "3", "value": "3" }] },
+      { "type": "select", "messageKey": "ROW", "label": "Bottom row", "defaultValue": "1",
+        "options": [
+          { "label": "Off (bigger time and weather)", "value": "0" },
+          { "label": "Sunrise / sunset", "value": "1" },
+          { "label": "Steps", "value": "2" },
+          { "label": "Battery", "value": "3" },
+          { "label": "Heart rate", "value": "4" }
+        ] }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Weather" },
+      { "type": "toggle", "messageKey": "UNITS", "label": "Fahrenheit (off = Celsius)", "defaultValue": false },
+      { "type": "toggle", "messageKey": "USE_GPS", "label": "Use phone location (off = the city below)", "defaultValue": true },
+      { "type": "input", "messageKey": "SEARCH", "label": "Search a city",
+        "attributes": { "placeholder": "e.g. Tokyo, Teruel", "autocomplete": "off" } },
+      { "type": "input", "messageKey": "CITY", "label": "Selected", "attributes": { "placeholder": "none yet" } },
+      { "type": "text", "defaultValue": "Picking a city fills in its coordinates. Weather from Open-Meteo." },
+      { "type": "input", "messageKey": "LAT", "label": "Latitude", "attributes": { "placeholder": "40.4168", "type": "text" } },
+      { "type": "input", "messageKey": "LON", "label": "Longitude", "attributes": { "placeholder": "-3.7038", "type": "text" } }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      { "type": "text", "defaultValue": "Aura Pixel v" + pkg.version,
+        "attributes": { "style": "text-align:center;color:#8aa0b6;font-size:12px;" } }
+    ]
+  },
+  { "type": "submit", "defaultValue": "Save" }
+];
