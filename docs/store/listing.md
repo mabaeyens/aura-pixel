@@ -8,7 +8,8 @@ Aura Pixel
 
 A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weather art drawn dot by dot, and the next hours at a glance.
 
-- Five layouts: Sun path, Sky, Ramp, Stack and Classic
+- Three layouts: Sun path, Classic and Ramp
+- A date and sunset row in three sizes, and optional bolder bead dots
 - Seven colour themes, including a Christmas one, and ten accent colours
 - Show one, two or three upcoming hours
 - Bottom row with sunset and sunrise, steps, battery or heart rate, or nothing
@@ -22,12 +23,12 @@ Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
 
-## Release notes (1.1.1)
+## Release notes (1.2.0)
 
-Sun path is now the default layout. New Battery saver animation: only the digits that change move. Redrawn weather art and icons, an Airport board clock effect, temperature colours on the Ramp bars and a clearer Paper theme. The phone's position is rounded to two decimals before it is sent.
+Three layouts, Classic, Sun path and Ramp, each more carefully drawn. New setting for a taller or bigger date and sunset row, and a Bead dots option for bolder dots. Sunrise and sunset show the time left, temperatures take their colour, and the hot colours are easier to tell apart.
 
 ## Files
 
 - Banner (720 x 320): banner.png
-- Screenshots (up to 5): emery_sun-path.gif, emery_sky.gif, emery_stack.gif, emery_ramp.gif, emery_classic.gif
+- Screenshots (up to 5): emery_sun-path.gif, emery_classic.gif, emery_ramp.gif
 - Binary: ../../build/aura-pixel.pbw

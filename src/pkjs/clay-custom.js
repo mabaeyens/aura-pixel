@@ -492,7 +492,7 @@ module.exports = function clayCustom() {
     if (S.theme === THEME_PAPER) { inks[INK_BACK] = inks[INK_WATER] = 0xAAFFFF; }
     for (var y = 0; y < ART_N; y++) {
       for (var x = 0; x < ART_N; x++) {
-        if (g[y][x]) { roundDot(x0 + x * pitch, y0 + y * pitch, pitch - 1, pitch - 1, inks[g[y][x]]); }
+        if (g[y][x]) { roundDot(x0 + x * pitch, y0 + y * pitch, S.beads ? pitch : pitch - 1, pitch - 1, inks[g[y][x]]); }
       }
     }
   }
@@ -904,12 +904,13 @@ module.exports = function clayCustom() {
       if (w) { drawIcon(mid - ICON_W, top - 40, w.code, 2); }
       var buf = degrees(w);
       text(mid - div(textWidth(buf, 2), 2), top - 18, buf, 2, w ? tempColor(w.temp) : th.dim);
-      var cells = n === 2 ? 8 : div(cw - 4, 6), bx = mid - cells * 3, rows = div(height + 1, 6);
-      for (var y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
+      var step = S.beads ? 7 : 6;
+      var cells = n === 2 ? 8 : div(cw - 4, 6), bx = mid - cells * 3, rows = div(height + 1, step);
+      for (var y = base - step, r = 0; y >= top - 1; y -= step, r++) {
         var dot = !w ? th.rule : S.theme === THEME_MONO ? th.temp
           : rampColour(celsius(w.temp) - (rows - 1 - r < 3 ? 2 * (rows - 1 - r) : 6));
         if (w && r === rows - 1) { dot = tempColor(w.temp); }
-        for (var col = 0; col < cells; col++) { roundDot(bx + col * 6, y, 5, 5, dot); }
+        for (var col = 0; col < cells; col++) { roundDot(bx + col * 6, y, 5, step - 1, dot); }
       }
       buf = i ? i + 'H' : 'NOW';
       text(mid - div(textWidth(buf, 2), 2), base + 3, buf, 2, th.dim);

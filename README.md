@@ -15,7 +15,7 @@ With the Aura scheme the sky in Sun path follows the sun: day, twilight and nigh
 - **Layout:** Sun path (the default), Ramp or Classic.
 - **Date row:** shown, or hidden to give its space to the clock and the weather.
 - **Date and sunset row size:** Standard, Tall or Big. Tall and Big leave out the time left until sunrise or sunset; Big also leaves out the week number and shows an arrow for the word.
-- **Bead dots:** dots 6 px wide instead of 5, so they touch sideways.
+- **Bead dots:** bolder dots that touch sideways, in the clock, the Classic weather art and the Ramp bars.
 - **Colour scheme:** Aura (temperature ramp), Christmas, Ocean, Sunset, Neon, Mono or Paper (light), plus an accent override in ten colours. On Aura the default accent takes the current temperature's colour.
 - **Animation:** Still redraws only on a new minute or new weather. Battery saver plays the clock effect on the digits that change and leaves the rest of the screen at rest, for about 1 second (2 with Airport board); a shake plays it all. Animated plays for about 2.5 seconds on each new minute and on a shake: the digits that change play the clock effect, the date row comes in from the left and the bottom row from the right, the forecast arrives one item at a time and the weather art moves.
 - **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).

@@ -481,7 +481,7 @@ static void draw_weather_dots(GContext *ctx, int x0, int y0, int pitch, int code
   if (s_cfg.theme == THEME_PAPER) ink[INK_BACK] = ink[INK_WATER] = 0xAAFFFF;
   for (int y = 0; y < ART_N; y++) {
     for (int x = 0; x < ART_N; x++) {
-      if (g[y][x]) round_dot(ctx, x0 + x * pitch, y0 + y * pitch, pitch - 1, pitch - 1, ink[g[y][x]]);
+      if (g[y][x]) round_dot(ctx, x0 + x * pitch, y0 + y * pitch, s_cfg.beads ? pitch : pitch - 1, pitch - 1, ink[g[y][x]]);
     }
   }
 }
@@ -1075,11 +1075,13 @@ static void draw_ramp_layout(GContext *ctx, int w, struct tm *t) {
     }
     text(ctx, mid - text_width(buf, 2) / 2, top - 18, buf, 2, ok[i] ? temp_color(temps[i]) : th->dim);
     // The top dots are the temperature itself; up to three rows below are 2 degrees colder each.
-    int cells = n == 2 ? 8 : (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 1) / 6;
-    for (int y = base - 6, r = 0; y >= top - 1; y -= 6, r++) {
+    // Beads are the clock's 6 x 6 dot, so each row needs one more pixel.
+    int step = s_cfg.beads ? 7 : 6;
+    int cells = n == 2 ? 8 : (cw - 4) / 6, bx = mid - cells * 3, rows = (height + 1) / step;
+    for (int y = base - step, r = 0; y >= top - 1; y -= step, r++) {
       uint32_t dot = !ok[i] ? th->rule : s_cfg.theme == THEME_MONO ? th->temp : ramp_color(celsius(temps[i]) - (rows - 1 - r < 3 ? 2 * (rows - 1 - r) : 6));
       if (ok[i] && r == rows - 1) dot = temp_color(temps[i]);   // the same colour as the number
-      for (int col = 0; col < cells; col++) round_dot(ctx, bx + col * 6, y, 5, 5, dot);
+      for (int col = 0; col < cells; col++) round_dot(ctx, bx + col * 6, y, 5, step - 1, dot);
     }
     if (i) snprintf(buf, sizeof(buf), "%dH", i);
     else snprintf(buf, sizeof(buf), "NOW");

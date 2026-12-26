@@ -6,6 +6,7 @@
 
 ## Done
 
+- [2026-12-26] 1.2.0 uploaded to the Hidden listing with three new GIFs; still hidden. Banner redrawn for three layouts. After that upload, Bead dots also covers the Classic weather art and the Ramp bars (build 25, not uploaded).
 - [2026-12-26] Three layouts (Classic, Sun path, Ramp); Sky and Stack removed, saved settings fall back to Sun path. New row size setting (Standard, Tall, Big) and Bead dots toggle. Sunrise or sunset with the time left, coloured temperatures, review fixes. Not uploaded to the store.
 - [2026-12-26] 1.1.1 uploaded to the Hidden listing with the two-decimal rounding, new banner in place. Listed on askmira.es as Coming soon.
 - [2026-12-26] The phone's position is rounded to two decimals before it goes to Open-Meteo, still as 1.1.0.
