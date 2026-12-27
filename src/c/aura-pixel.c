@@ -28,6 +28,9 @@ typedef struct {
   uint8_t beads;     // 1 makes the 5 px dots 6 px wide, so they touch sideways
   uint8_t lines;     // 1 draws the separators
   uint8_t mode;      // MODE_*
+  uint8_t station_sky;  // the Weather station icon sits on the sky colour
+  uint8_t row_style;    // steps, battery, heart: 0 icon and value, 1 with a line of dots
+  uint16_t step_goal;   // the steps that fill the line of dots
 } Settings;
 
 // ---- Weather -----------------------------------------------------------------
@@ -50,7 +53,7 @@ typedef struct {
 #define PKEY_WEATHER  2
 #define PKEY_CITY     3
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1 };
+static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1 };
 static Weather s_wx;
 static char s_city[24];   // the picked city, empty when the phone's position is used
 
@@ -676,21 +679,67 @@ static void extra_value(char *out, size_t size) {
 }
 
 // The bottom row of Classic and Ramp.
+// Shoe, battery and heart, 7 x 6 pixels, in the order of the ROW_ enum.
+static const uint8_t ROW_ICONS[3][6] = {
+  { 0x00, 0x60, 0x70, 0x7E, 0x7F, 0x7F },
+  { 0x00, 0x7E, 0x43, 0x5B, 0x43, 0x7E },
+  { 0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08 },
+};
+
+// Steps, battery or heart rate as an icon and value, centred, or as an icon, a
+// line of dots and the value. `y` and `k` place the value's text. The dots run
+// to 10,000 steps, a full battery, or from 40 to 180 beats a minute.
+static void draw_row_value(GContext *ctx, int w, int y, int k) {
+  const Theme *th = theme();
+  int id = s_cfg.row - ROW_STEPS;
+  char value[12];
+  extra_value(value, sizeof(value));
+  uint32_t ink = s_cfg.theme == THEME_MONO ? th->fg
+      : s_cfg.row == ROW_HEART ? (s_light ? 0xAA0055 : 0xFF0055)
+      : s_cfg.row == ROW_STEPS ? (s_light ? 0x00AA00 : 0x55FF55)
+      : (s_light ? 0x0055AA : 0x55AAFF);
+  int off = scroll_offset(w), x = 4, icon_y = y + (7 * k - 6 * k) / 2;
+  const char *word = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "BPM" : "";
+  if (!s_cfg.row_style) {
+    x = (w - (7 * k + 8 + text_width(value, k) + (*word ? 8 + text_width(word, 2) : 0))) / 2;
+  }
+  for (int r = 0; r < 6; r++) {
+    for (int i = 0; i < 7; i++) {
+      if (ROW_ICONS[id][r] & (0x40 >> i)) fill(ctx, x + off + i * k, icon_y + r * k, k, k, ink);
+    }
+  }
+  if (!s_cfg.row_style) {
+    x += 7 * k + 8;
+    text(ctx, x + off, y, value, k, th->fg);
+    if (*word) text(ctx, x + off + text_width(value, k) + 8, y + 7 * (k - 2), word, 2, th->dim);
+    return;
+  }
+  int share = s_cfg.row == ROW_STEPS ? atoi(value) * 100 / s_cfg.step_goal
+      : s_cfg.row == ROW_HEART ? (atoi(value) - 40) * 100 / 140 : atoi(value);
+  text_right(ctx, w - 4 + off, y, value, k, th->fg);
+  int from = x + 7 * k + 8, to = w - 4 - text_width(value, k) - 8;
+  int cells = (to - from + 2) / 7;
+  int start = from + (to - from - (cells * 7 - 2)) / 2;
+  for (int i = 0; i < cells; i++) {
+    round_dot(ctx, start + off + i * 7, y + (7 * k - 5) / 2, 5, 5,
+              i * 100 < share * cells ? ink : s_light ? 0xAAAAAA : th->rule);
+  }
+}
+
 static void draw_footer(GContext *ctx, int w) {
   const Theme *th = theme();
-  char value[12], rest[12] = "";
-  const char *label = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "HEART" : "BATTERY";
-  if (s_cfg.row == ROW_SUN) {
-    int32_t when; bool rising;
-    label = "SUNSET";
-    snprintf(value, sizeof(value), "--");
-    if (next_sun(&when, &rising)) {
-      label = rising ? "SUNRISE" : "SUNSET";
-      format_clock(when, value, sizeof(value));
-      left_text(rest, sizeof(rest));
-    }
-  } else {
-    extra_value(value, sizeof(value));
+  if (s_cfg.row != ROW_SUN) {
+    rule_h(ctx, 0, FOOTER_Y, w);
+    draw_row_value(ctx, w, 209, 2);
+    return;
+  }
+  char value[12] = "--", rest[12] = "";
+  const char *label = "SUNSET";
+  int32_t when; bool rising;
+  if (next_sun(&when, &rising)) {
+    label = rising ? "SUNRISE" : "SUNSET";
+    format_clock(when, value, sizeof(value));
+    left_text(rest, sizeof(rest));
   }
   int off = scroll_offset(w);
   rule_h(ctx, 0, FOOTER_Y, w);
@@ -1065,19 +1114,16 @@ static void draw_board_layout(GContext *ctx, int w, int h, struct tm *t) {
   }
 
   rule_h(ctx, 0, split, w);
-  if (row) {
-    char value[12];
-    const char *name = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "HEART" : "BATTERY";
-    if (s_cfg.row == ROW_SUN) {
-      int32_t when; bool rising;
-      name = "SUNSET";
-      snprintf(value, sizeof(value), "--");
-      if (next_sun(&when, &rising)) {
-        name = rising ? "SUNRISE" : "SUNSET";
-        format_clock(when, value, sizeof(value));
-      }
-    } else {
-      extra_value(value, sizeof(value));
+  if (row && s_cfg.row != ROW_SUN) {
+    rule_h(ctx, 0, BOARD_FOOT, w);
+    draw_row_value(ctx, w, 200, 3);
+  } else if (row) {
+    char value[12] = "--";
+    const char *name = "SUNSET";
+    int32_t when; bool rising;
+    if (next_sun(&when, &rising)) {
+      name = rising ? "SUNRISE" : "SUNSET";
+      format_clock(when, value, sizeof(value));
     }
     int off = scroll_offset(w);
     rule_h(ctx, 0, BOARD_FOOT, w);
@@ -1128,7 +1174,15 @@ static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
   bool have = current_weather(&temp, &code);
   char buf[8];
   number(buf, sizeof(buf), have, temp);
-  if (have) draw_icon(ctx, 18, mid - 13, code, 3, false);
+  if (s_cfg.station_sky) {   // the same block colour and night stars as Classic
+    GRect sky = GRect(0, top, 72, split - top);
+    fill(ctx, sky.origin.x, sky.origin.y, sky.size.w, sky.size.h, sky_colour(have, code));
+    if (have && (code & NIGHT_BIT) && wx_category(code & ~NIGHT_BIT) == WX_CLEAR) {
+      GRect art = GRect(16, mid - 15, 40, 31);
+      draw_sky_weather(ctx, sky, code, scene_frame() < 0 ? 0 : scene_frame(), &art, 1);
+    }
+  }
+  if (have) draw_icon(ctx, 18, mid - 13, code, 3, s_cfg.station_sky && sky_is_coloured());
   rule_v(ctx, 72, top, split - top);
   text(ctx, 136 - text_width(buf, 5) / 2, mid - 17, buf, 5, have ? temp_color(temp) : th->dim);
   rule_h(ctx, 0, split, w);
@@ -1280,6 +1334,9 @@ static void sanitise(void) {
   s_cfg.mode = clamp(s_cfg.mode, MODE_AUTO, MODE_DARK);
   s_cfg.accent = clamp(s_cfg.accent, -1, (int)ARRAY_LENGTH(ACCENTS) - 1);
   s_cfg.lines = s_cfg.lines ? 1 : 0;
+  s_cfg.station_sky = s_cfg.station_sky ? 1 : 0;
+  s_cfg.row_style = s_cfg.row_style ? 1 : 0;
+  s_cfg.step_goal = s_cfg.step_goal ? clamp(s_cfg.step_goal, 1000, 60000) : 10000;
   s_cfg.beads = s_cfg.beads ? 1 : 0;
   s_cfg.date = s_cfg.date ? 1 : 0;
   if (s_cfg.layout != LAYOUT_CLASSIC && s_cfg.layout != LAYOUT_RAMP &&
@@ -1317,6 +1374,13 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   if ((tp = dict_find(iter, MESSAGE_KEY_SHOW_DATE))) { s_cfg.date = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_LINES)))     { s_cfg.lines = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_MODE)))      { s_cfg.mode = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_STATION_SKY))) { s_cfg.station_sky = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_ROW_STYLE))) { s_cfg.row_style = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_STEP_GOAL))) {   // typed by hand, so keep it in range before it is stored
+    int goal = tuple_int(tp);
+    s_cfg.step_goal = goal > 0 ? clamp(goal, 1000, 60000) : 10000;
+    settings = true;
+  }
   if ((tp = dict_find(iter, MESSAGE_KEY_BEADS)))     { s_cfg.beads = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_LAYOUT)))    { s_cfg.layout = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_CLOCK_FX)))  { s_cfg.clockfx = tuple_int(tp); settings = true; }

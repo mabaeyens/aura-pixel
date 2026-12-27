@@ -17,6 +17,7 @@ With the Aura scheme the sky in Classic and Sun path takes one colour for the we
 - **Layout:** Sun path (the default), Classic, Ramp, Departure board or Weather station.
 - **Mode:** automatic (dark after sunset), always light or always dark.
 - **Separator lines:** shown, or hidden.
+- **Weather station icon:** plain, or on the sky colour as in Classic (other schemes use their panel colour). Off by default.
 - **Date row:** shown, or hidden to give its space to the clock and the weather.
 - **Bead dots:** bolder dots that touch sideways, in the clock, the Classic weather art and the Ramp bars.
 - **Colour scheme:** Aura (temperature ramp), Christmas, Ocean, Sunset, Neon or Mono, each with a light and a dark version, plus an accent override in ten colours. On Aura the default accent takes the current temperature's colour.
@@ -24,6 +25,9 @@ With the Aura scheme the sky in Classic and Sun path takes one colour for the we
 - **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
 - **Forecast hours:** 1, 2 or 3.
 - **Bottom row:** sunrise or sunset, steps, battery, heart rate, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
+- **Steps, battery and heart rate style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, or from 40 to 180 beats a minute.
+
+The settings page folds into Look, Content, Motion, Weather and Credits, and only shows what applies to your current choices.
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.
 
 12 or 24 hour time follows the watch setting.

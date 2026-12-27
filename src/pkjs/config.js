@@ -14,6 +14,8 @@ var ACCENTS = [{ "label": "Scheme default", "value": "-1" }].concat(
   ['Red', 'Orange', 'Amber', 'Lime', 'Green', 'Cyan', 'Blue', 'Violet', 'Magenta', 'Pink']
     .map(function (name, i) { return { "label": name, "value": String(i) }; }));
 
+// The custom function in clay-custom.js folds the sections under their headings
+// and hides the settings that do nothing with the current choices.
 module.exports = [
   {
     "type": "section",
@@ -22,50 +24,69 @@ module.exports = [
       { "type": "select", "messageKey": "LAYOUT", "label": "Layout", "defaultValue": "1",
         "options": [{ "label": "Classic", "value": "0" }, { "label": "Sun path", "value": "1" }, { "label": "Ramp", "value": "3" },
                     { "label": "Departure board", "value": "5" }, { "label": "Weather station", "value": "6" }] },
-      { "type": "toggle", "messageKey": "BEADS", "label": "Bead dots (bolder)", "defaultValue": false },
       { "type": "select", "messageKey": "MODE", "label": "Mode", "defaultValue": "0",
         "options": [{ "label": "Automatic (dark after sunset)", "value": "0" }, { "label": "Always light", "value": "1" }, { "label": "Always dark", "value": "2" }] },
       { "type": "select", "messageKey": "THEME", "label": "Colour scheme", "defaultValue": "0", "options": THEMES },
       { "type": "select", "messageKey": "ACCENT", "label": "Accent", "defaultValue": "-1", "options": ACCENTS },
-      { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
-        "options": [{ "label": "Still", "value": "0" }, { "label": "Battery saver", "value": "2" }, { "label": "Animated", "value": "1" }] },
-      { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "0",
-        "options": [{ "label": "Assemble", "value": "0" }, { "label": "Drop", "value": "1" }, { "label": "Roll", "value": "2" },
-          { "label": "Wipe", "value": "3" }, { "label": "Airport board", "value": "5" }, { "label": "Mix (changes each minute)", "value": "4" }] },
-      { "type": "text", "defaultValue": "Animated plays the whole screen on each new minute. Battery saver only moves the digits that change. Both play it all on a shake. Still never moves. A shake also lights the screen for 3 seconds." }
+      { "type": "toggle", "messageKey": "BEADS", "label": "Bead dots (bolder)", "defaultValue": false },
+      { "type": "toggle", "messageKey": "LINES", "label": "Separator lines", "defaultValue": true },
+      { "type": "toggle", "messageKey": "STATION_SKY", "label": "Colour behind the weather icon", "defaultValue": false }
     ]
   },
   {
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Content" },
-      { "type": "toggle", "messageKey": "LINES", "label": "Separator lines", "defaultValue": true },
       { "type": "toggle", "messageKey": "SHOW_DATE", "label": "Date row", "defaultValue": true },
       { "type": "select", "messageKey": "HOURS", "label": "Forecast hours", "defaultValue": "3",
         "options": [{ "label": "1", "value": "1" }, { "label": "2", "value": "2" }, { "label": "3", "value": "3" }] },
       { "type": "select", "messageKey": "ROW", "label": "Bottom row", "defaultValue": "1",
         "options": [
-          { "label": "Off (also hides the sun times in Sun path)", "value": "0" },
+          { "label": "Off", "value": "0" },
           { "label": "Sunrise / sunset", "value": "1" },
           { "label": "Steps", "value": "2" },
           { "label": "Battery", "value": "3" },
           { "label": "Heart rate", "value": "4" }
         ] },
-      { "type": "text", "defaultValue": "Classic and Ramp show this as a bottom row, and Off gives its space to the rest. In Sun path, steps, battery or heart rate replace the third forecast hour." }
+      { "type": "text", "id": "NOTE_SUN", "defaultValue": "In Sun path this takes the place of the third forecast hour." },
+      { "type": "select", "messageKey": "ROW_STYLE", "label": "Show it as", "defaultValue": "0",
+        "options": [{ "label": "Icon and value", "value": "0" }, { "label": "Icon, dots and value", "value": "1" }] },
+      { "type": "input", "messageKey": "STEP_GOAL", "label": "Daily step goal", "defaultValue": "10000",
+        "attributes": { "type": "number", "placeholder": "10000" } }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Motion" },
+      { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
+        "options": [{ "label": "Still", "value": "0" }, { "label": "Battery saver", "value": "2" }, { "label": "Animated", "value": "1" }] },
+      { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "0",
+        "options": [{ "label": "Assemble", "value": "0" }, { "label": "Drop", "value": "1" }, { "label": "Roll", "value": "2" },
+          { "label": "Wipe", "value": "3" }, { "label": "Airport board", "value": "5" }, { "label": "Mix (changes each minute)", "value": "4" }] },
+      { "type": "text", "defaultValue": "Battery saver moves only the digits that change. A shake replays the animation and lights the screen." }
     ]
   },
   {
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Weather" },
-      { "type": "toggle", "messageKey": "UNITS", "label": "Fahrenheit (off = Celsius)", "defaultValue": false },
-      { "type": "toggle", "messageKey": "USE_GPS", "label": "Use phone location (off = the city below)", "defaultValue": true },
+      { "type": "toggle", "messageKey": "UNITS", "label": "Fahrenheit", "defaultValue": false },
+      { "type": "toggle", "messageKey": "USE_GPS", "label": "Use phone location", "defaultValue": true },
       { "type": "input", "messageKey": "SEARCH", "label": "Search a city",
         "attributes": { "placeholder": "e.g. Tokyo, Teruel", "autocomplete": "off" } },
       { "type": "input", "messageKey": "CITY", "label": "Selected", "attributes": { "placeholder": "none yet" } },
-      { "type": "text", "defaultValue": "Picking a city fills in its coordinates. Weather from Open-Meteo." },
       { "type": "input", "messageKey": "LAT", "label": "Latitude", "attributes": { "placeholder": "40.4168", "type": "text" } },
-      { "type": "input", "messageKey": "LON", "label": "Longitude", "attributes": { "placeholder": "-3.7038", "type": "text" } }
+      { "type": "input", "messageKey": "LON", "label": "Longitude", "attributes": { "placeholder": "-3.7038", "type": "text" } },
+      { "type": "text", "defaultValue": "Open-Meteo receives your location rounded to about 1 km, or the city you search for. Nothing else is sent." }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Credits" },
+      { "type": "text", "defaultValue": "Inspired by Retro Face by Limmat Studios. An independent implementation with its own code, font and weather art, not affiliated with or endorsed by Limmat Studios." },
+      { "type": "text", "defaultValue": "Weather data by Open-Meteo.com (CC BY 4.0)." }
     ]
   },
   {

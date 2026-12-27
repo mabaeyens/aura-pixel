@@ -6,11 +6,13 @@ module.exports = function clayCustom() {
   var clayConfig = this;
   var css = [
     'body{background:#0e1116;color:#e6edf3;}',
-    '#aura-hd{padding:26px 16px 20px;text-align:center;',
-      'background:linear-gradient(160deg,#20344f,#0e1116);}',
-    '#aura-hd .wm{font-size:30px;font-weight:700;letter-spacing:9px;color:#fff;}',
-    '#aura-hd .sub{margin-top:6px;font-size:12px;letter-spacing:2px;',
-      'color:#8aa0b6;text-transform:uppercase;}',
+    '#aura-hd{padding:10px 16px;text-align:center;font-size:15px;font-weight:700;',
+      'letter-spacing:5px;color:#fff;background:linear-gradient(160deg,#20344f,#0e1116);}',
+    '.section.fold>.component-heading{cursor:pointer;position:relative;}',
+    '.section.fold>.component-heading:after{content:"\u25BE";display:block !important;position:absolute;right:18px;left:auto;top:50%;bottom:auto;',
+      'width:auto;height:auto;border:0;background:none;margin:-.6em 0 0;font-size:20px;line-height:1.2;color:#c3d0de;}',
+    '.section.fold.shut>.component-heading:after{content:"\u25B8";}',
+    '.section.fold.shut>:not(.component-heading){display:none !important;}',
     '.section{margin:16px 12px;border-radius:16px;overflow:hidden;',
       'background:#171d27;box-shadow:0 1px 6px rgba(0,0,0,.45);}',
     '.item{padding:15px 18px;}',
@@ -29,8 +31,42 @@ module.exports = function clayCustom() {
     if (document.getElementById('aura-hd')) { return; }
     var hd = document.createElement('div');
     hd.id = 'aura-hd';
-    hd.innerHTML = '<div class="wm">AURA</div><div class="sub">Pixel watchface</div>';
+    hd.innerHTML = 'AURA PIXEL';
     document.body.insertBefore(hd, document.body.firstChild);
+  });
+
+  // Each section with a heading folds under it, all but the first closed. A
+  // setting that does nothing with the current choices is hidden.
+  clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+    var sections = document.querySelectorAll('.section'), open = true;
+    Array.prototype.forEach.call(sections, function (section) {
+      var head = section.firstElementChild;
+      if (!head || head.className.indexOf('component-heading') < 0) { return; }
+      section.classList.add('fold');
+      if (!open) { section.classList.add('shut'); }
+      open = false;
+      head.onclick = function () { section.classList.toggle('shut'); };
+    });
+
+    function get(key) { var item = clayConfig.getItemByMessageKey(key); return item ? item.get() : undefined; }
+    function show(item, on) { if (item) { if (on) { item.show(); } else { item.hide(); } } }
+    function sync() {
+      var layout = +get('LAYOUT'), row = +get('ROW'), style = +get('ROW_STYLE');
+      var values = row >= 2, sunPath = layout === 1;   // steps, battery or heart
+      show(clayConfig.getItemByMessageKey('STATION_SKY'), layout === 6);
+      show(clayConfig.getItemById('NOTE_SUN'), sunPath && values);
+      show(clayConfig.getItemByMessageKey('ROW_STYLE'), values && !sunPath);
+      show(clayConfig.getItemByMessageKey('STEP_GOAL'), row === 2 && style === 1 && !sunPath);
+      show(clayConfig.getItemByMessageKey('CLOCK_FX'), +get('ANIMATE') !== 0);
+      ['SEARCH', 'CITY', 'LAT', 'LON'].forEach(function (key) {
+        show(clayConfig.getItemByMessageKey(key), !get('USE_GPS'));
+      });
+    }
+    ['LAYOUT', 'ROW', 'ROW_STYLE', 'ANIMATE', 'USE_GPS'].forEach(function (key) {
+      var item = clayConfig.getItemByMessageKey(key);
+      if (item) { item.on('change', sync); }
+    });
+    sync();
   });
 
   // Worldwide city typeahead under the "Search a city" box. A declarative Clay
@@ -632,7 +668,51 @@ module.exports = function clayCustom() {
     return next ? [next.rising ? 'SUNRISE' : 'SUNSET', formatClock(next.when)] : ['SUNSET', '--'];
   }
 
+  var ROW_ICONS = [
+    [0x00, 0x60, 0x70, 0x7E, 0x7F, 0x7F],
+    [0x00, 0x7E, 0x43, 0x5B, 0x43, 0x7E],
+    [0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08]
+  ];
+
+  function drawRowValue(y, k) {
+    var th = theme(), id = S.row - ROW_STEPS, value = footerText()[1];
+    var ink = S.theme === THEME_MONO ? th.fg
+      : S.row === ROW_HEART ? (light ? 0xAA0055 : 0xFF0055)
+      : S.row === ROW_STEPS ? (light ? 0x00AA00 : 0x55FF55)
+      : (light ? 0x0055AA : 0x55AAFF);
+    var off = scrollOffset(), x = 4, iconY = y + div(7 * k - 6 * k, 2);
+    var word = S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'BPM' : '';
+    if (!S.rowStyle) {
+      x = div(W - (7 * k + 8 + textWidth(value, k) + (word ? 8 + textWidth(word, 2) : 0)), 2);
+    }
+    for (var r = 0; r < 6; r++) {
+      for (var i = 0; i < 7; i++) {
+        if (ROW_ICONS[id][r] & (0x40 >> i)) { fill(x + off + i * k, iconY + r * k, k, k, ink); }
+      }
+    }
+    if (!S.rowStyle) {
+      x += 7 * k + 8;
+      text(x + off, y, value, k, th.fg);
+      if (word) { text(x + off + textWidth(value, k) + 8, y + 7 * (k - 2), word, 2, th.dim); }
+      return;
+    }
+    var n = parseInt(value, 10) || 0;
+    var share = S.row === ROW_STEPS ? div(n * 100, S.stepGoal) : S.row === ROW_HEART ? div((n - 40) * 100, 140) : n;
+    textRight(W - 4 + off, y, value, k, th.fg);
+    var from = x + 7 * k + 8, to = W - 4 - textWidth(value, k) - 8;
+    var cells = div(to - from + 2, 7);
+    var start = from + div(to - from - (cells * 7 - 2), 2);
+    for (var c = 0; c < cells; c++) {
+      roundDot(start + off + c * 7, y + div(7 * k - 5, 2), 5, 5, c * 100 < share * cells ? ink : light ? 0xAAAAAA : th.rule);
+    }
+  }
+
   function drawFooter() {
+    if (S.row !== ROW_SUN) {
+      ruleH(0, FOOTER_Y, W);
+      drawRowValue(209, 2);
+      return;
+    }
     var th = theme(), content = footerText(), label = content[0], value = content[1];
     var rest = S.row === ROW_SUN && nextSun() ? leftText() : '';
     var off = scrollOffset();
@@ -941,7 +1021,10 @@ module.exports = function clayCustom() {
       textRight(W - 4 + move, ty, degrees(w), 3, w ? tempColor(w.temp) : th.dim);
     }
     ruleH(0, split, W);
-    if (row) {
+    if (row && S.row !== ROW_SUN) {
+      ruleH(0, BOARD_FOOT, W);
+      drawRowValue(200, 3);
+    } else if (row) {
       var content = footerText(), off = scrollOffset();
       ruleH(0, BOARD_FOOT, W);
       text(4 + off, 204, content[0], 2, th.dim);
@@ -975,7 +1058,14 @@ module.exports = function clayCustom() {
     var clockY = columns - 11 * ph - 3, split = clockY - 5;
     var mid = div(top + split, 2);
     var now = currentWeather(), buf = degrees(now);
-    if (now) { drawIcon(18, mid - 13, now.code, 3, false); }
+    if (S.stationSky) {   // the same block colour and night stars as Classic
+      var sky = [0, top, 72, split - top];
+      fill(sky[0], sky[1], sky[2], sky[3], skyColour(now));
+      if (now && (now.code & NIGHT) && category(now.code & ~NIGHT) === CLEAR) {
+        skyWeather(sky, now.code, sceneFrame() < 0 ? 0 : sceneFrame(), [[16, mid - 15, 40, 31]]);
+      }
+    }
+    if (now) { drawIcon(18, mid - 13, now.code, 3, !!S.stationSky && S.theme === 0); }
     ruleV(72, top, split - top);
     text(136 - div(textWidth(buf, 5), 2), mid - 17, buf, 5, now ? tempColor(now.temp) : th.dim);
     ruleH(0, split, W);
@@ -1067,7 +1157,8 @@ module.exports = function clayCustom() {
     function settings() {
       var gps = clayConfig.getItemByMessageKey('USE_GPS'), city = clayConfig.getItemByMessageKey('CITY');
       return { city: gps && !gps.get() && city ? plainName(String(city.get() || '')) : '',
-               lines: value('LINES', 1), mode: value('MODE', 0), animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
+               lines: value('LINES', 1), stationSky: value('STATION_SKY', 0), rowStyle: value('ROW_STYLE', 0), stepGoal: value('STEP_GOAL', 0) > 0 ? Math.min(60000, Math.max(1000, value('STEP_GOAL', 0))) : 10000,
+               mode: value('MODE', 0), animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
                theme: value('THEME', 0), accent: value('ACCENT', -1),
                date: value('SHOW_DATE', 1), layout: value('LAYOUT', 1), beads: value('BEADS', 0),
                clockfx: value('CLOCK_FX', 0), h24: h24 };
@@ -1112,7 +1203,7 @@ module.exports = function clayCustom() {
     }
 
     canvas.onclick = play;
-    ['THEME', 'ACCENT', 'SHOW_DATE', 'MODE', 'LINES', 'BEADS', 'HOURS', 'ROW', 'UNITS', 'CITY', 'USE_GPS'].forEach(function (key) {
+    ['THEME', 'ACCENT', 'SHOW_DATE', 'MODE', 'LINES', 'STATION_SKY', 'ROW_STYLE', 'STEP_GOAL', 'BEADS', 'HOURS', 'ROW', 'UNITS', 'CITY', 'USE_GPS'].forEach(function (key) {
       var item = clayConfig.getItemByMessageKey(key);
       if (item) { item.on('change', function () { stop(); paint(-1); }); }
     });

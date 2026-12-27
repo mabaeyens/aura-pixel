@@ -13,20 +13,21 @@ A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weat
 - Six colour themes, including a Christmas one, and ten accent colours
 - Optional separator lines and bolder bead dots
 - Show one, two or three upcoming hours
-- Bottom row with sunset and sunrise, steps, battery or heart rate, or nothing
+- Bottom row with sunset and sunrise, steps, battery or heart rate, or nothing, as a centred value or with dots, and your own step goal
+- Optional sky colour behind the weather icon in Weather station
 - Optional date row, with your city when you pick one
 - Clock effects: Assemble, Drop, Roll, Wipe, Airport board or a mix of them
 - Still, animated, or a battery saver that only moves the digits that change. Shake your wrist to replay the animation and light the screen
-- Live preview on the settings page
+- Settings page with a live preview that only shows what applies
 - Weather from your phone's location or a city you type, provided by Open-Meteo
 
 Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
 
-## Release notes (1.3.0)
+## Release notes (1.4.0)
 
-A new design: every layout now reads like a single device screen. Two new layouts, Departure board and Weather station. Light and dark modes, optional separator lines, and a sky colour that follows the weather. The week number and the date row size settings are gone.
+Steps, battery and heart rate rows can be shown as a centred value or as icon, dots and value, with your own step goal. Weather station can colour the sky behind its icon. The settings page is reorganised into folding sections and only shows what applies.
 
 ## Files
 
