@@ -1,6 +1,10 @@
 # Aura Pixel
 
-A pixel-type weather watchface for Pebble Time 2: a dot-matrix clock on a face laid out like a single device screen, with pixel weather art, up to three hours of forecast, and light and dark modes.
+A pixel-type weather watchface for Pebble Time 2: a dot-matrix clock on a face laid out like a single device screen, with pixel weather art, up to three hours of forecast, and light and dark modes. Free, with no ads and no accounts.
+
+**[Get it on the Pebble appstore](https://apps.repebble.com/4c4b07c8567d44b5b10c822f)**
+
+![Sun path layout](docs/store/emery_sun-path.png) ![Classic layout](docs/store/emery_classic.png) ![Weather station layout](docs/store/emery_station.png) ![Departure board layout](docs/store/emery_board.png) ![Ramp layout](docs/store/emery_ramp.png)
 
 ## Layouts
 
@@ -27,10 +31,9 @@ With the Aura scheme the sky in Classic and Sun path takes one colour for the we
 - **Bottom row:** sunrise or sunset, steps, battery, heart rate, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
 - **Steps, battery and heart rate style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, or from 40 to 180 beats a minute.
 
-The settings page folds into Look, Content, Motion, Weather and Credits, and only shows what applies to your current choices.
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.
 
-12 or 24 hour time follows the watch setting.
+12 or 24 hour time follows the watch setting. The settings page folds into Look, Content, Motion, Weather and Credits, and only shows what applies to your current choices.
 
 The settings page has a live preview of the face with sample weather, which follows every option. Tap it to see the animation.
 
@@ -45,3 +48,19 @@ Weather comes from [Open-Meteo](https://open-meteo.com), which receives the coor
 ## Design origin
 
 The pixel-type layout is inspired by [Retro Face](https://apps.repebble.com/ba0b958dcd9f47c9a5292f69) by Limmat Studios. This is an independent implementation with its own code, font bitmaps and weather art, not affiliated with or endorsed by Limmat Studios.
+
+## Build
+
+Needs [pebble-tool](https://developer.repebble.com/sdk/) with SDK 4.44. The face is written in C, with PebbleKit JS and Clay for the weather and the settings, and targets the Pebble Time 2 (emery) only.
+
+```bash
+npm install
+pebble build
+pebble install --emulator emery
+```
+
+`src/pkjs/clay-custom.js` draws the settings preview with a JavaScript copy of the drawing code in `src/c/aura-pixel.c`, so a change to one needs the same change in the other.
+
+## Credits and licence
+
+Weather data by [Open-Meteo.com](https://open-meteo.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The code, font bitmaps and weather art are released under the [MIT licence](LICENSE).
