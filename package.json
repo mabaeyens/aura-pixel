@@ -85,7 +85,9 @@
       "BEADS",
       "LAYOUT",
       "CLOCK_FX",
-      "SHAKE"
+      "SHAKE",
+      "LIGHT_FROM",
+      "DARK_FROM"
     ],
     "resources": {
       "media": [

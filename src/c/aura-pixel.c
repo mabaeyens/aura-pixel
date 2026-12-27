@@ -11,7 +11,7 @@
 // 2 and 4 were the Sky and Stack layouts; saved settings may still hold them.
 enum { LAYOUT_CLASSIC = 0, LAYOUT_SUN = 1, LAYOUT_RAMP = 3, LAYOUT_BOARD = 5, LAYOUT_STATION = 6 };
 enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART };
-enum { MODE_AUTO, MODE_LIGHT, MODE_DARK };
+enum { MODE_AUTO, MODE_LIGHT, MODE_DARK, MODE_TIMES };
 enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_BOARD };
 
 typedef struct {
@@ -32,6 +32,8 @@ typedef struct {
   uint8_t row_style;    // steps, battery, heart: 0 icon and value, 1 with a line of dots
   uint16_t step_goal;   // the steps that fill the line of dots
   uint8_t shake;        // 1 a shake lights the screen and plays the animation
+  uint16_t light_from;  // MODE_TIMES, minutes after midnight
+  uint16_t dark_from;
 } Settings;
 
 // ---- Weather -----------------------------------------------------------------
@@ -54,7 +56,7 @@ typedef struct {
 #define PKEY_WEATHER  2
 #define PKEY_CITY     3
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1, .shake = 1 };
+static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1, .shake = 1, .light_from = 6 * 60, .dark_from = 23 * 60 };
 static Weather s_wx;
 static char s_city[24];   // the picked city, empty when the phone's position is used
 
@@ -1207,6 +1209,11 @@ static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
 
 // ---- Face --------------------------------------------------------------------
 
+// the light window may run past midnight
+static bool between(int now, int from, int to) {
+  return from <= to ? now >= from && now < to : now >= from || now < to;
+}
+
 static void face_update_proc(Layer *layer, GContext *ctx) {
   GRect b = layer_get_bounds(layer);
   int w = b.size.w, h = b.size.h;
@@ -1214,7 +1221,8 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
   struct tm t = *localtime(&now);
   Span span = sun_span(now);
   // automatic is light while the sun is up, and dark until the sun times arrive
-  s_light = s_cfg.mode == MODE_LIGHT || (s_cfg.mode == MODE_AUTO && span.known && !span.night);
+  s_light = s_cfg.mode == MODE_LIGHT || (s_cfg.mode == MODE_AUTO && span.known && !span.night) ||
+            (s_cfg.mode == MODE_TIMES && between(t.tm_hour * 60 + t.tm_min, s_cfg.light_from, s_cfg.dark_from));
 
   fill(ctx, 0, 0, w, h, theme()->bg);
   switch (s_cfg.layout) {
@@ -1401,13 +1409,23 @@ static int tuple_int(Tuple *tp) {
 
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+// "HH:MM" from the settings page, as minutes after midnight
+static int parse_clock(const char *s, int fallback) {
+  const char *colon = strchr(s, ':');
+  if (!colon) return fallback;
+  int m = atoi(s) * 60 + atoi(colon + 1);
+  return m >= 0 && m < 1440 ? m : fallback;
+}
+
 static void sanitise(void) {
   s_cfg.animate = clamp(s_cfg.animate, 0, 2);
   s_cfg.hours = clamp(s_cfg.hours, 1, 3);
   s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_HEART);
   if (s_cfg.theme == THEME_PAPER) { s_cfg.theme = 0; s_cfg.mode = MODE_LIGHT; }
   s_cfg.theme = clamp(s_cfg.theme, 0, (int)ARRAY_LENGTH(THEMES) - 1);
-  s_cfg.mode = clamp(s_cfg.mode, MODE_AUTO, MODE_DARK);
+  s_cfg.mode = clamp(s_cfg.mode, MODE_AUTO, MODE_TIMES);
+  s_cfg.light_from %= 1440;
+  s_cfg.dark_from %= 1440;
   s_cfg.accent = clamp(s_cfg.accent, -1, (int)ARRAY_LENGTH(ACCENTS) - 1);
   s_cfg.lines = s_cfg.lines ? 1 : 0;
   s_cfg.station_sky = s_cfg.station_sky ? 1 : 0;
@@ -1452,6 +1470,14 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   if ((tp = dict_find(iter, MESSAGE_KEY_SHOW_DATE))) { s_cfg.date = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_LINES)))     { s_cfg.lines = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_MODE)))      { s_cfg.mode = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_LIGHT_FROM)) && tp->type == TUPLE_CSTRING) {
+    s_cfg.light_from = parse_clock(tp->value->cstring, s_cfg.light_from);
+    settings = true;
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_DARK_FROM)) && tp->type == TUPLE_CSTRING) {
+    s_cfg.dark_from = parse_clock(tp->value->cstring, s_cfg.dark_from);
+    settings = true;
+  }
   if ((tp = dict_find(iter, MESSAGE_KEY_STATION_SKY))) { s_cfg.station_sky = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_ROW_STYLE))) { s_cfg.row_style = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_STEP_GOAL))) {   // typed by hand, so keep it in range before it is stored

@@ -1,2 +1,2 @@
 // Written by wscript on every build.
-module.exports = 45;
+module.exports = 46;

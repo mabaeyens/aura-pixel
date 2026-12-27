@@ -54,6 +54,8 @@ module.exports = function clayCustom() {
       var layout = +get('LAYOUT'), row = +get('ROW'), style = +get('ROW_STYLE');
       var values = row >= 2, sunPath = layout === 1;   // steps, battery or heart
       show(clayConfig.getItemByMessageKey('STATION_SKY'), layout === 6);
+      show(clayConfig.getItemByMessageKey('LIGHT_FROM'), +get('MODE') === 3);
+      show(clayConfig.getItemByMessageKey('DARK_FROM'), +get('MODE') === 3);
       show(clayConfig.getItemById('NOTE_SUN'), sunPath && values);
       show(clayConfig.getItemByMessageKey('ROW_STYLE'), values && !sunPath);
       show(clayConfig.getItemByMessageKey('STEP_GOAL'), row === 2 && style === 1 && !sunPath);
@@ -62,7 +64,7 @@ module.exports = function clayCustom() {
         show(clayConfig.getItemByMessageKey(key), !get('USE_GPS'));
       });
     }
-    ['LAYOUT', 'ROW', 'ROW_STYLE', 'ANIMATE', 'USE_GPS'].forEach(function (key) {
+    ['LAYOUT', 'ROW', 'ROW_STYLE', 'ANIMATE', 'USE_GPS', 'MODE'].forEach(function (key) {
       var item = clayConfig.getItemByMessageKey(key);
       if (item) { item.on('change', sync); }
     });
@@ -729,6 +731,11 @@ module.exports = function clayCustom() {
 
   var TWILIGHT = 2400, ARC_RX = 76;
 
+  function inLightHours() {   // the light window may run past midnight
+    var d = new Date(NOW * 1000), n = d.getHours() * 60 + d.getMinutes();
+    return S.from <= S.to ? n >= S.from && n < S.to : n >= S.from || n < S.to;
+  }
+
   function sunSpan() {
     if (!WX.sun[0]) { return null; }
     if (NOW < WX.sun[0]) { return { from: WX.sun[1] - 86400, to: WX.sun[0], night: true }; }
@@ -1087,7 +1094,7 @@ module.exports = function clayCustom() {
     sTime = state.time;
     sPrev = state.prev;
     var span = sunSpan();
-    light = S.mode === 1 || (S.mode === 0 && !!span && !span.night);
+    light = S.mode === 1 || (S.mode === 0 && !!span && !span.night) || (S.mode === 3 && inLightHours());
     fill(0, 0, W, H, theme().bg);
     if (S.layout === LAYOUT_SUN) { drawSun(); }
     else if (S.layout === LAYOUT_RAMP) { drawRamp(); }
@@ -1148,6 +1155,12 @@ module.exports = function clayCustom() {
     var timer = null;
     var h24 = !/AM|PM/i.test(new Date(2000, 0, 1, 15).toLocaleTimeString());
 
+    function clock(key, fallback) {   // "HH:MM" as minutes after midnight
+      var item = clayConfig.getItemByMessageKey(key);
+      var m = /^(\d+):(\d+)/.exec((item && item.get()) || '');
+      return m ? +m[1] * 60 + +m[2] : fallback;
+    }
+
     function value(key, fallback) {
       var item = clayConfig.getItemByMessageKey(key);
       var v = item ? item.get() : undefined;
@@ -1158,7 +1171,7 @@ module.exports = function clayCustom() {
       var gps = clayConfig.getItemByMessageKey('USE_GPS'), city = clayConfig.getItemByMessageKey('CITY');
       return { city: gps && !gps.get() && city ? plainName(String(city.get() || '')) : '',
                lines: value('LINES', 1), stationSky: value('STATION_SKY', 0), rowStyle: value('ROW_STYLE', 0), stepGoal: value('STEP_GOAL', 0) > 0 ? Math.min(60000, Math.max(1000, value('STEP_GOAL', 0))) : 10000,
-               mode: value('MODE', 0), animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
+               mode: value('MODE', 0), from: clock('LIGHT_FROM', 360), to: clock('DARK_FROM', 1380), animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
                theme: value('THEME', 0), accent: value('ACCENT', -1),
                date: value('SHOW_DATE', 1), layout: value('LAYOUT', 1), beads: value('BEADS', 0),
                clockfx: value('CLOCK_FX', 0), h24: h24 };
@@ -1203,7 +1216,7 @@ module.exports = function clayCustom() {
     }
 
     canvas.onclick = play;
-    ['THEME', 'ACCENT', 'SHOW_DATE', 'MODE', 'LINES', 'STATION_SKY', 'ROW_STYLE', 'STEP_GOAL', 'BEADS', 'HOURS', 'ROW', 'UNITS', 'CITY', 'USE_GPS'].forEach(function (key) {
+    ['THEME', 'ACCENT', 'SHOW_DATE', 'MODE', 'LIGHT_FROM', 'DARK_FROM', 'LINES', 'STATION_SKY', 'ROW_STYLE', 'STEP_GOAL', 'BEADS', 'HOURS', 'ROW', 'UNITS', 'CITY', 'USE_GPS'].forEach(function (key) {
       var item = clayConfig.getItemByMessageKey(key);
       if (item) { item.on('change', function () { stop(); paint(-1); }); }
     });
