@@ -46,7 +46,7 @@ module.exports = [
         "options": [{ "label": "1", "value": "1" }, { "label": "2", "value": "2" }, { "label": "3", "value": "3" }] },
       { "type": "select", "messageKey": "ROW", "label": "Bottom row", "defaultValue": "1",
         "options": [
-          { "label": "Off (more room for the rest)", "value": "0" },
+          { "label": "Off (also hides the sun times in Sun path)", "value": "0" },
           { "label": "Sunrise / sunset", "value": "1" },
           { "label": "Steps", "value": "2" },
           { "label": "Battery", "value": "3" },

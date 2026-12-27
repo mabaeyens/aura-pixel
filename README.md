@@ -21,7 +21,7 @@ With the Aura scheme the sky in Sun path follows the sun: day, twilight and nigh
 - **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
 - **Week number:** shown with the date, or hidden.
 - **Forecast hours:** 1, 2 or 3.
-- **Bottom row:** sunrise or sunset, steps, battery, heart rate, or off, which gives the rest more room (taller bars in Ramp).
+- **Bottom row:** sunrise or sunset, steps, battery, heart rate, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.
 
 12 or 24 hour time follows the watch setting.

@@ -6,6 +6,7 @@
 
 ## Done
 
+- [2026-12-27] Sun path with the bottom row off hides the sun times and gives their room to a taller arc (build 26, not uploaded). askmira.es shows the three layouts.
 - [2026-12-26] 1.2.0 uploaded to the Hidden listing with three new GIFs; still hidden. Banner redrawn for three layouts. After that upload, Bead dots also covers the Classic weather art and the Ramp bars (build 25, not uploaded).
 - [2026-12-26] Three layouts (Classic, Sun path, Ramp); Sky and Stack removed, saved settings fall back to Sun path. New row size setting (Standard, Tall, Big) and Bead dots toggle. Sunrise or sunset with the time left, coloured temperatures, review fixes. Not uploaded to the store.
 - [2026-12-26] 1.1.1 uploaded to the Hidden listing with the two-decimal rounding, new banner in place. Listed on askmira.es as Coming soon.
@@ -21,12 +22,12 @@
 
 ## Pending
 
+- Sun path in fog: the fog lines run over the arc and almost hide it.
 - Decide whether to make the listing public, after giving Limmat time to reply. Then replace Coming soon on askmira.es with the store link.
 - Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
 - Real-watch check of the three layouts, the row sizes and Bead dots; then pick the defaults.
 - On the dashboard: add the new banner (the listing reported none after the 1.2.0 upload) and change the description to the text in `docs/store/listing.md`.
-- Upload build 25 (Bead dots in the weather art and Ramp bars) under a new version, 1.2.1, once checked on the watch.
-- Confirm askmira.es/aura/pebble shows the three layouts; the update was handed to the `web` session.
+- Upload the latest build (Bead dots in the art and bars, the taller Sun path arc) under a new version, 1.2.1, once checked on the watch.
 - `docs/DESIGN-RULES.md` is untracked: rewrite it around a few pass or fail checks without point scores, or drop it.
 - Real-watch check of the clock effects and their speed, then pick the default.
 - Real-watch check of the new look: warm colours on the panel, the dithered sky, digit legibility, shading on Ramp bars and clouds.

@@ -695,7 +695,7 @@ module.exports = function clayCustom() {
       }
     }
     if (S.date) { fill(0, 0, W, S.size ? 27 : 22, c[0]); }
-    var below = S.size ? 23 : 19;
+    var below = S.row === ROW_OFF ? 0 : S.size ? 23 : 19;
     fill(0, SKY_H - below, W, below, c[0]);
   }
 
@@ -709,7 +709,7 @@ module.exports = function clayCustom() {
       for (i = 0; i < 14; i++) {
         if (t && (i + div(t, 3)) % 4 === 0) { continue; }
         x = 4 + hash(i, 3) % (W - 8);
-        y = S.date ? 22 + hash(i, 5) % 36 : 4 + hash(i, 5) % 54;
+        y = S.date ? 22 + hash(i, 5) % (36 + (S.row === ROW_OFF ? 16 : 0)) : 4 + hash(i, 5) % (54 + (S.row === ROW_OFF ? 16 : 0));
         if (!inside(keep, x, y)) { roundDot(x, y, 4, 4, 0xFFFFFF); }
       }
     }
@@ -718,7 +718,7 @@ module.exports = function clayCustom() {
       for (i = 0; i < n; i++) {
         x = 3 + hash(i, 7) % (W - 8);
         y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
-        if ((S.date && y < (S.size ? 28 : 24)) || y > SKY_H - 20 || inside(keep, x, y)) { continue; }
+        if ((S.date && y < (S.size ? 28 : 24)) || y > SKY_H - (S.row === ROW_OFF ? 8 : 20) || inside(keep, x, y)) { continue; }
         if (snow) { roundDot(x, y, 4, 4, 0xFFFFFF); }
         else { var rain = S.theme === THEME_PAPER ? 0x0000AA : th.water; fill(x + 2, y, 3, 3, rain); fill(x, y + 4, 3, 3, rain); }
       }
@@ -776,7 +776,9 @@ module.exports = function clayCustom() {
     var span = sunSpan(), now = currentWeather(), t = sceneFrame() < 0 ? 0 : sceneFrame(), th = theme();
     var date = S.date;
     var tall = date && S.size;
-    var base = tall ? 63 : 62, ry = tall ? 31 : date ? 34 : 52, k = date ? 4 : 5, iconK = date ? 2 : 3;
+    var times = S.row !== ROW_OFF;
+    var base = !times ? 78 : tall ? 63 : 62, ry = !times ? (tall ? 46 : date ? 50 : 66) : tall ? 31 : date ? 34 : 52;
+    var k = date ? 4 : 5, iconK = date ? 2 : 3;
     var buf = degrees(now);
     var icon = now && category(now.code & ~NIGHT) !== CLEAR;   // the arc already shows a clear sky
     var iconW = icon ? ICON_W * iconK + 6 : 0;
@@ -808,9 +810,11 @@ module.exports = function clayCustom() {
     }
     var kx = textKx(), ky = textKy(), ty = SKY_H - (S.size ? 21 : 16);
     var from = span ? formatClock(span.from) : '--', to = span ? formatClock(span.to) : '--';
-    textXY(4, ty, from, kx, ky, th.fg);
-    textXY(W - 4 - textWidth(to, kx), ty, to, kx, ky, th.fg);
-    var rest = span && !S.size ? leftText() : '';
+    if (times) {
+      textXY(4, ty, from, kx, ky, th.fg);
+      textXY(W - 4 - textWidth(to, kx), ty, to, kx, ky, th.fg);
+    }
+    var rest = times && span && !S.size ? leftText() : '';
     text(div(W - textWidth(rest, 2), 2), SKY_H - 16, rest, 2, th.dim);
     fill(0, SKY_H, W, 4, S.accent >= 0 ? accent() : now ? tempColor(now.temp) : th.rule);
   }

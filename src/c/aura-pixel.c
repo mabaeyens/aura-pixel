@@ -767,7 +767,7 @@ static void draw_sky_colour(GContext *ctx, int w, Span span, int32_t now) {
   graphics_release_frame_buffer(ctx, fb);
   // flat bands behind the small text, in the darkest colour of this sky
   if (s_cfg.date) fill(ctx, 0, 0, w, s_cfg.text_size ? 27 : 22, c[0]);
-  int below = s_cfg.text_size ? 23 : 19;
+  int below = s_cfg.row == ROW_OFF ? 0 : s_cfg.text_size ? 23 : 19;
   fill(ctx, 0, SKY_H - below, w, below, c[0]);
 }
 
@@ -785,7 +785,8 @@ static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t, 
     for (int i = 0; i < 14; i++) {
       if (t && (i + t / 3) % 4 == 0) continue;   // twinkle
       int x = 4 + hash(i, 3) % (w - 8);
-      int y = s_cfg.date ? 22 + hash(i, 5) % 36 : 4 + hash(i, 5) % 54;   // clear of the date
+      int more = s_cfg.row == ROW_OFF ? 16 : 0;   // the arc reaches lower without the sun times
+      int y = s_cfg.date ? 22 + hash(i, 5) % (36 + more) : 4 + hash(i, 5) % (54 + more);   // clear of the date
       if (!inside(keep, x, y)) round_dot(ctx, x, y, 4, 4, 0xFFFFFF);
     }
   }
@@ -794,7 +795,7 @@ static void draw_sky_weather(GContext *ctx, int w, int code, bool night, int t, 
     for (int i = 0; i < n; i++) {
       int x = 3 + hash(i, 7) % (w - 8);
       int y = (hash(i, 9) + t * (snow ? 2 : 6)) % (SKY_H - 6);
-      if ((s_cfg.date && y < (s_cfg.text_size ? 28 : 24)) || y > SKY_H - 20 || inside(keep, x, y)) continue;
+      if ((s_cfg.date && y < (s_cfg.text_size ? 28 : 24)) || y > SKY_H - (s_cfg.row == ROW_OFF ? 8 : 20) || inside(keep, x, y)) continue;
       if (snow) {
         round_dot(ctx, x, y, 4, 4, 0xFFFFFF);
       } else {
@@ -863,7 +864,10 @@ static void draw_sun_path(GContext *ctx, int w) {
   // Without the date row the arc, the icon and the temperature all grow.
   bool date = s_cfg.date;
   bool tall = date && s_cfg.text_size;
-  int base = tall ? 63 : 62, ry = tall ? 31 : date ? 34 : 52, k = date ? 4 : 5, icon_k = date ? 2 : 3;
+  // With the bottom row off the sun times go too, and the arc takes their room.
+  bool times = s_cfg.row != ROW_OFF;
+  int base = !times ? 78 : tall ? 63 : 62, ry = !times ? (tall ? 46 : date ? 50 : 66) : tall ? 31 : date ? 34 : 52;
+  int k = date ? 4 : 5, icon_k = date ? 2 : 3;
 
   char buf[8];
   if (have) snprintf(buf, sizeof(buf), "%d", temp);
@@ -905,10 +909,12 @@ static void draw_sun_path(GContext *ctx, int w) {
     format_clock(span.to, to, sizeof(to));
   }
   int kx = text_kx(), ky = text_ky(), ty = SKY_H - (s_cfg.text_size ? 21 : 16);
-  text_xy(ctx, 4, ty, from, kx, ky, th->fg);
-  text_xy(ctx, w - 4 - text_width(to, kx), ty, to, kx, ky, th->fg);
+  if (times) {
+    text_xy(ctx, 4, ty, from, kx, ky, th->fg);
+    text_xy(ctx, w - 4 - text_width(to, kx), ty, to, kx, ky, th->fg);
+  }
   char rest[12] = "";
-  if (span.known && !s_cfg.text_size) left_text(rest, sizeof(rest));
+  if (times && span.known && !s_cfg.text_size) left_text(rest, sizeof(rest));
   text(ctx, (w - text_width(rest, 2)) / 2, SKY_H - 16, rest, 2, th->dim);   // apart from the two sun times
 
   // The rule under the sky takes the temperature's colour.
