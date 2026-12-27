@@ -2,6 +2,7 @@
 
 ## Done
 
+- [2026-12-27] The repo is public, with a README covering the store link, screenshots, build and credits. Linked from the aura-pebble README and askmira.es.
 - [2026-12-27] The appstore listing is public. askmira.es links to it.
 - [2026-12-27] 1.4.0 uploaded: row styles, daily step goal, sky colour behind the Weather station icon, folding settings page, new screenshots.
 
