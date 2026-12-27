@@ -6,6 +6,7 @@
 
 ## Done
 
+- [2026-12-27] 1.3.0 uploaded to the Hidden listing with five Airport board GIFs, the new description and the new banner; still hidden. Every layout redrawn as a single device screen, with two new ones (Departure board and Weather station), light and dark modes, a separator lines setting and a flat sky colour that follows the weather. Week number and row size settings removed.
 - [2026-12-27] Sun path with the bottom row off hides the sun times and gives their room to a taller arc (build 26, not uploaded). askmira.es shows the three layouts.
 - [2026-12-26] 1.2.0 uploaded to the Hidden listing with three new GIFs; still hidden. Banner redrawn for three layouts. After that upload, Bead dots also covers the Classic weather art and the Ramp bars (build 25, not uploaded).
 - [2026-12-26] Three layouts (Classic, Sun path, Ramp); Sky and Stack removed, saved settings fall back to Sun path. New row size setting (Standard, Tall, Big) and Bead dots toggle. Sunrise or sunset with the time left, coloured temperatures, review fixes. Not uploaded to the store.
@@ -22,21 +23,17 @@
 
 ## Pending
 
-- Sun path in fog: the fog lines run over the arc and almost hide it.
+- Real-watch check of 1.3.0: light mode colours, Departure board and Weather station, separator lines, sky colours, digit legibility and small text.
+- Real-watch check of behaviour: shake sensitivity, the 3 second backlight, clock effect speed and feel, battery, permission prompts. Then pick the default effect.
+- Check whether the fog lines still cover the arc in Sun path.
+- askmira.es still shows the three-layout version: refresh it with the new screenshots.
 - Decide whether to make the listing public, after giving Limmat time to reply. Then replace Coming soon on askmira.es with the store link.
-- Real-watch check: shake sensitivity, the 3 second backlight, animation feel and battery, permission prompts, small text.
-- Real-watch check of the three layouts, the row sizes and Bead dots; then pick the defaults.
-- On the dashboard: add the new banner (the listing reported none after the 1.2.0 upload) and change the description to the text in `docs/store/listing.md`.
-- Upload the latest build (Bead dots in the art and bars, the taller Sun path arc) under a new version, 1.2.1, once checked on the watch.
 - `docs/DESIGN-RULES.md` is untracked: rewrite it around a few pass or fail checks without point scores, or drop it.
-- Real-watch check of the clock effects and their speed, then pick the default.
-- Real-watch check of the new look: warm colours on the panel, the dithered sky, digit legibility, shading on Ramp bars and clouds.
-- Check the daytime and dusk sky dithering on the watch.
 
 ## Notes
 
-- Three layouts instead of five, to keep them consistent. A four large rows layout and an all-dots version of it were drawn and turned down.
-- `pebble publish --pbw build/aura-pixel.pbw --non-interactive` adds a release to the existing Hidden listing and leaves it hidden. It needs a new version number each time, and cannot change the banner or description (dashboard only). Only the new-app path forces a listing public, so check that the listing id resolves first and check visibility after.
+- Five layouts, all read as one device screen. A four large rows layout, an all-dots version of it and a whole-screen dot matrix were drawn and turned down. Unlit dots are never shown dimmed.
+- `pebble publish --pbw build/aura-pixel.pbw --non-interactive` adds a release to the existing Hidden listing and leaves it hidden. It needs a new version number each time. `pebble app-update --description` changes the description (pebble-tool 5.5.0 and later); the banner is dashboard only. Only the new-app path forces a listing public, so check that the listing id resolves first and check visibility after.
 - The settings preview (`src/pkjs/clay-custom.js`) is a JavaScript copy of the drawing code in `src/c/aura-pixel.c`. Change both together.
 - `wscript` raises the number in `src/pkjs/build.js` on every build, and the settings page shows it.
 - The clock effects and the preview have not been tried on a real watch or phone. Battery saver has only run in the emulator.
