@@ -1,7 +1,7 @@
 {
   "name": "aura-pixel",
   "author": "Miguel Angel Baeyens",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "keywords": [
     "pebble-app"
   ],
@@ -47,7 +47,7 @@
       },
       {
         "name": "Health",
-        "reason": "To show your steps or heart rate",
+        "reason": "To show your steps or heart rate, and to rest while you sleep",
         "required": false
       }
     ],
@@ -84,7 +84,8 @@
       "STEP_GOAL",
       "BEADS",
       "LAYOUT",
-      "CLOCK_FX"
+      "CLOCK_FX",
+      "SHAKE"
     ],
     "resources": {
       "media": [

@@ -11,6 +11,8 @@ var clay = new Clay(clayConfig, require('./clay-custom'));
 var HOURLY = 8;
 var TEMP_BIAS = 100;
 var NIGHT_BIT = 0x80;
+var REFRESH_MS = 30 * 60 * 1000;
+var SENT_KEY = 'wx-sent';   // when the watch last acknowledged a forecast
 
 function settings() {
   try { return JSON.parse(localStorage.getItem('clay-settings')) || {}; }
@@ -66,7 +68,9 @@ function fetchWeather(lat, lon) {
   xhr.onload = function () {
     if (xhr.status < 200 || xhr.status >= 300) { console.log('weather: HTTP ' + xhr.status); return; }
     try {
-      Pebble.sendAppMessage(toMessage(JSON.parse(xhr.responseText), fahrenheit));
+      Pebble.sendAppMessage(toMessage(JSON.parse(xhr.responseText), fahrenheit), function () {
+        localStorage.setItem(SENT_KEY, String(Date.now()));
+      });
     } catch (e) { console.log('weather: bad response'); }
   };
   xhr.onerror = xhr.ontimeout = function () { console.log('weather: request failed'); };
@@ -91,13 +95,19 @@ function locateAndFetch() {
 }
 
 Pebble.addEventListener('ready', function () {
-  locateAndFetch();
-  setInterval(locateAndFetch, 30 * 60 * 1000);
+  // The face restarts after every visit to the menu, so skip the fetch while the
+  // last forecast is fresh. A watch that has lost it asks for one itself.
+  var age = Date.now() - Number(localStorage.getItem(SENT_KEY) || 0);
+  if (age < 0 || age >= REFRESH_MS) { locateAndFetch(); }
+  setInterval(locateAndFetch, REFRESH_MS);
 });
 
 Pebble.addEventListener('appmessage', locateAndFetch);
 
 // Fetch again once Clay has stored and sent the new settings.
 Pebble.addEventListener('webviewclosed', function (e) {
-  if (e && e.response) { setTimeout(locateAndFetch, 1500); }
+  if (e && e.response) {
+    localStorage.removeItem(SENT_KEY);   // new settings: the last forecast no longer counts
+    setTimeout(locateAndFetch, 1500);
+  }
 });

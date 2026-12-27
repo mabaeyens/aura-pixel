@@ -2,6 +2,7 @@
 
 ## Done
 
+- [2026-12-27] Published 1.5.0: shake sensor read once a second with an off setting, rest during sleep, under notifications and below 20% battery, system backlight timeout, fewer weather fetches. The dashboard description still needs the new shake wording pasted by hand.
 - [2026-12-27] The repo is public, with a README covering the store link, screenshots, build and credits. Linked from the aura-pebble README and askmira.es.
 - [2026-12-27] The appstore listing is public. askmira.es links to it.
 - [2026-12-27] 1.4.0 uploaded: row styles, daily step goal, sky colour behind the Weather station icon, folding settings page, new screenshots.
@@ -25,6 +26,7 @@
 
 - Real-watch check of 1.4.0: light mode colours, Departure board and Weather station, separator lines, sky colours, row styles, digit legibility and small text.
 - Real-watch check of behaviour: shake sensitivity, the 3 second backlight, clock effect speed and feel, battery, permission prompts. Then pick the default effect.
+- Battery changes, released in 1.5.0 without a watch check: check shake feel with one-second sensor batches, the backlight on the system timeout, rest during sleep, pause under a notification, Still below 20% and the weather request after a restart.
 - Check whether the fog lines still cover the arc in Sun path.
 - Rewrite `docs/DESIGN-RULES.md` around a few pass or fail checks without point scores, or drop it.
 

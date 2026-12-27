@@ -39,7 +39,11 @@ The settings page has a live preview of the face with sample weather, which foll
 
 ## Shake
 
-Shaking the watch lights the screen for 3 seconds and, in Animated mode, plays the animation. The face reads the motion sensor continuously to detect it, which costs some battery.
+Shaking the watch lights the screen and, unless the animation is set to Still, plays it. The light follows the watch's own backlight setting and timeout. The face reads the motion sensor once a second to detect a shake, so it can take up to a second to react. Turning the option off in the settings stops the sensor altogether.
+
+## Battery
+
+The face redraws once a minute when still. The animation stops while a notification covers the face, while you sleep and below 20% battery, and shake detection stops in the first two cases too. Sleep detection needs the Health permission.
 
 ## Privacy
 

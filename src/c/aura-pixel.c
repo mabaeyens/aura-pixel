@@ -31,6 +31,7 @@ typedef struct {
   uint8_t station_sky;  // the Weather station icon sits on the sky colour
   uint8_t row_style;    // steps, battery, heart: 0 icon and value, 1 with a line of dots
   uint16_t step_goal;   // the steps that fill the line of dots
+  uint8_t shake;        // 1 a shake lights the screen and plays the animation
 } Settings;
 
 // ---- Weather -----------------------------------------------------------------
@@ -53,7 +54,7 @@ typedef struct {
 #define PKEY_WEATHER  2
 #define PKEY_CITY     3
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1 };
+static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1, .shake = 1 };
 static Weather s_wx;
 static char s_city[24];   // the picked city, empty when the phone's position is used
 
@@ -881,17 +882,27 @@ static void arc_point(int share, int base, int ry, int *x, int *y) {
 static void draw_body(GContext *ctx, int cx, int cy, bool night, int t) {
   const Theme *th = theme();
   int pulse = (t / 3) % 2;
+  // with the date row on, a smaller sun stays clear of the temperature
+  bool small = s_cfg.date;
   for (int j = -12; j <= 12; j++) {
-    for (int i = -12; i <= 12; i++) {
+    int run = 0;   // lit pixels not painted yet, so each stretch takes one fill
+    for (int i = -12; i <= 13; i++) {
       int r2 = i * i + j * j;
-      // with the date row on, a smaller sun stays clear of the temperature
-      bool small = s_cfg.date;
-      if (night) {
-        if (r2 <= 56 && (i - 4) * (i - 4) + (j + 3) * (j + 3) > 42) fill(ctx, cx + i, cy + j, 1, 1, th->moon);
+      bool lit = false;
+      if (i > 12) {
+        // past the edge: only to paint the last run
+      } else if (night) {
+        lit = r2 <= 56 && (i - 4) * (i - 4) + (j + 3) * (j + 3) > 42;
       } else {
         bool disc = r2 <= (small ? 20 : 36);
         bool ray = r2 >= (small ? 36 + pulse * 13 : 64 + pulse * 17) && r2 <= (small ? 50 + pulse * 15 : 110 + pulse * 26) && (i == 0 || j == 0 || abs(i) == abs(j));
-        if (disc || ray) fill(ctx, cx + i, cy + j, 1, 1, th->sun);
+        lit = disc || ray;
+      }
+      if (lit) {
+        run++;
+      } else if (run) {
+        fill(ctx, cx + i - run, cy + j, run, 1, night ? th->moon : th->sun);
+        run = 0;
       }
     }
   }
@@ -1217,10 +1228,34 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
 
 // ---- Animation ---------------------------------------------------------------
 
+// What the face does while nobody can see it, or the battery is nearly empty.
+#define LOW_BATTERY 20   // percent; below this the face stays still
+
+static bool s_focused = true;   // false while a notification or such covers the face
+static bool s_asleep;           // Health says I am sleeping
+
+static bool low_battery(void) {
+  BatteryChargeState b = battery_state_service_peek();
+  return !b.is_plugged && b.charge_percent < LOW_BATTERY;
+}
+
+static bool can_animate(void) {
+  return s_cfg.animate && s_focused && !s_asleep && !low_battery();
+}
+
+static void stop_animation(void) {
+  if (s_timer) app_timer_cancel(s_timer);
+  s_timer = NULL;
+  s_frame = -1;
+  s_build_all = false;
+  s_saver = false;
+}
+
 static void frame_tick(void *data) {
   s_timer = NULL;
   // A battery saver burst ends as soon as the digits have landed.
-  int end = !s_saver ? FRAMES : clock_fx() == FX_BOARD ? BOARD_FRAMES : CLOCK_FRAMES;
+  int end = !s_saver ? FRAMES : clock_fx() == FX_BOARD ? BOARD_FRAMES
+      : clock_fx() == FX_ASSEMBLE ? BUILD_FRAMES : CLOCK_FRAMES;
   if (++s_frame >= end) {
     s_frame = -1;
     s_build_all = false;
@@ -1232,7 +1267,11 @@ static void frame_tick(void *data) {
 }
 
 static void animate(bool build_all) {
-  if (!s_cfg.animate) { layer_mark_dirty(s_layer); return; }
+  if (!can_animate()) {
+    stop_animation();
+    layer_mark_dirty(s_layer);
+    return;
+  }
   if (s_timer) app_timer_cancel(s_timer);
   s_build_all = build_all;
   s_saver = s_cfg.animate == 2 && !build_all;   // a shake or a new setting plays it all
@@ -1252,19 +1291,38 @@ static void set_time(void) {
 
 // ---- Events ------------------------------------------------------------------
 
-// The phone fetches on its own timer, but its JS can be suspended, so the watch
-// also asks once the data is half an hour old.
+// The phone fetches every half hour, but its JS can be suspended, so the watch
+// asks as a fallback once the data is a little older than that.
+static time_t s_asked;
+
 static void request_weather_if_stale(void) {
-  static time_t asked;
   time_t now = time(NULL);
-  if (now - s_wx.fetched < 30 * 60 || now - asked < 10 * 60) return;
+  if (now - s_wx.fetched < 35 * 60 || now - s_asked < 10 * 60) return;
+  if (!connection_service_peek_pebble_app_connection()) return;   // nobody to ask
   DictionaryIterator *out;
   if (app_message_outbox_begin(&out) != APP_MSG_OK) return;
   dict_write_uint8(out, MESSAGE_KEY_REQUEST, 1);
-  if (app_message_outbox_send() == APP_MSG_OK) asked = now;
+  if (app_message_outbox_send() == APP_MSG_OK) s_asked = now;
+}
+
+// A request the phone never got is asked again at the next check.
+static void outbox_failed_handler(DictionaryIterator *iter, AppMessageResult reason, void *context) {
+  s_asked = 0;
+}
+
+static void first_request(void *data) { request_weather_if_stale(); }
+
+static void update_sensors(void);
+
+static void read_sleep(void) {
+#if defined(PBL_HEALTH)
+  s_asleep = health_service_peek_current_activities() & (HealthActivitySleep | HealthActivityRestfulSleep);
+#endif
 }
 
 static void tick_handler(struct tm *t, TimeUnits units) {
+  read_sleep();
+  update_sensors();
   set_time();
   animate(false);
   if (t->tm_min % 5 == 0) request_weather_if_stale();
@@ -1273,34 +1331,23 @@ static void tick_handler(struct tm *t, TimeUnits units) {
 // Shake detection from the raw accelerometer. A shake is several sharp changes
 // of acceleration in quick succession; walking and raising the wrist stay below
 // SHAKE_JOLT or don't repeat fast enough.
-#define LIGHT_MS        3000
 #define SHAKE_JOLT      1500   // mG of change between samples, summed over x, y, z
 #define SHAKE_JOLTS     3      // this many...
 #define SHAKE_WINDOW_MS 800    // ...within this time make a shake
 #define SHAKE_REST_MS   1500   // then ignore motion this long
+#define SHAKE_BATCH     25     // samples per wake-up: once a second at 25 Hz
 
-static AppTimer *s_light_timer;
-
-static void light_off(void *data) {
-  s_light_timer = NULL;
-  light_enable(false);   // hands the backlight back to the system
-}
-
-static void light_for_a_moment(void) {
-  light_enable(true);
-  if (s_light_timer) app_timer_reschedule(s_light_timer, LIGHT_MS);
-  else s_light_timer = app_timer_register(LIGHT_MS, light_off, NULL);
-}
+static AccelData s_last_sample;
+static bool s_listening;   // subscribed to the accelerometer
 
 static void accel_handler(AccelData *data, uint32_t count) {
-  static AccelData last;
   static uint64_t first, quiet_until;
   static int jolts;
   for (uint32_t i = 0; i < count; i++) {
     AccelData d = data[i];
-    int change = abs(d.x - last.x) + abs(d.y - last.y) + abs(d.z - last.z);
-    bool usable = last.timestamp && !d.did_vibrate && !last.did_vibrate;
-    last = d;
+    int change = abs(d.x - s_last_sample.x) + abs(d.y - s_last_sample.y) + abs(d.z - s_last_sample.z);
+    bool usable = s_last_sample.timestamp && !d.did_vibrate && !s_last_sample.did_vibrate;
+    s_last_sample = d;
     if (!usable || d.timestamp < quiet_until || change < SHAKE_JOLT) continue;
     if (!jolts || d.timestamp - first > SHAKE_WINDOW_MS) {
       jolts = 0;
@@ -1309,9 +1356,38 @@ static void accel_handler(AccelData *data, uint32_t count) {
     if (++jolts < SHAKE_JOLTS) continue;
     jolts = 0;
     quiet_until = d.timestamp + SHAKE_REST_MS;
-    light_for_a_moment();
+    light_enable_interaction();   // the system's own timeout and backlight setting
     animate(true);
   }
+}
+
+// The accelerometer runs only while a shake could matter.
+static void update_sensors(void) {
+  bool want = s_cfg.shake && s_focused && !s_asleep;
+  if (want == s_listening) return;
+  s_listening = want;
+  if (want) {
+    s_last_sample = (AccelData){ 0 };   // the old sample would look like a jolt
+    accel_data_service_subscribe(SHAKE_BATCH, accel_handler);
+    accel_service_set_sampling_rate(ACCEL_SAMPLING_25HZ);
+  } else {
+    accel_data_service_unsubscribe();
+  }
+}
+
+// Something covering the face: stop at once, and pick up when it has gone.
+static void will_focus(bool in_focus) {
+  if (in_focus) return;
+  s_focused = false;
+  stop_animation();
+  update_sensors();
+}
+
+static void did_focus(bool in_focus) {
+  if (!in_focus) return;
+  s_focused = true;
+  update_sensors();
+  layer_mark_dirty(s_layer);
 }
 
 static void battery_handler(BatteryChargeState state) {
@@ -1339,6 +1415,7 @@ static void sanitise(void) {
   s_cfg.step_goal = s_cfg.step_goal ? clamp(s_cfg.step_goal, 1000, 60000) : 10000;
   s_cfg.beads = s_cfg.beads ? 1 : 0;
   s_cfg.date = s_cfg.date ? 1 : 0;
+  s_cfg.shake = s_cfg.shake ? 1 : 0;
   if (s_cfg.layout != LAYOUT_CLASSIC && s_cfg.layout != LAYOUT_RAMP &&
       s_cfg.layout != LAYOUT_BOARD && s_cfg.layout != LAYOUT_STATION) s_cfg.layout = LAYOUT_SUN;
   s_cfg.clockfx = clamp(s_cfg.clockfx, FX_ASSEMBLE, FX_BOARD);
@@ -1367,6 +1444,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   Tuple *tp;
   bool settings = false;
   if ((tp = dict_find(iter, MESSAGE_KEY_ANIMATE))) { s_cfg.animate = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_SHAKE)))   { s_cfg.shake = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_HOURS)))   { s_cfg.hours   = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_ROW)))     { s_cfg.row     = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_THEME)))   { s_cfg.theme   = tuple_int(tp); settings = true; }
@@ -1394,6 +1472,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   if (settings) {
     sanitise();
     persist_write_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
+    update_sensors();
   }
 
   Tuple *hourly = dict_find(iter, MESSAGE_KEY_WX_HOURLY);
@@ -1431,6 +1510,7 @@ static void init(void) {
   if (persist_exists(PKEY_CITY)) persist_read_string(PKEY_CITY, s_city, sizeof(s_city));
   sanitise();
   set_time();
+  read_sleep();
 
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){ .load = window_load, .unload = window_unload });
@@ -1438,10 +1518,12 @@ static void init(void) {
 
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   battery_state_service_subscribe(battery_handler);
-  accel_data_service_subscribe(5, accel_handler);   // five samples: a wake-up every 200 ms
-  accel_service_set_sampling_rate(ACCEL_SAMPLING_25HZ);
+  app_focus_service_subscribe_handlers((AppFocusHandlers){ .will_focus = will_focus, .did_focus = did_focus });
+  update_sensors();
   app_message_register_inbox_received(inbox_received_handler);
+  app_message_register_outbox_failed(outbox_failed_handler);
   app_message_open(1024, 64);
+  app_timer_register(3000, first_request, NULL);   // once the phone's JS has had time to start
   animate(true);
 }
 
@@ -1449,8 +1531,8 @@ static void deinit(void) {
   if (s_timer) app_timer_cancel(s_timer);
   tick_timer_service_unsubscribe();
   battery_state_service_unsubscribe();
-  accel_data_service_unsubscribe();
-  if (s_light_timer) { app_timer_cancel(s_light_timer); light_enable(false); }
+  app_focus_service_unsubscribe();
+  if (s_listening) accel_data_service_unsubscribe();
   window_destroy(s_window);
 }
 

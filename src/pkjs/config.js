@@ -64,7 +64,8 @@ module.exports = [
       { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "0",
         "options": [{ "label": "Assemble", "value": "0" }, { "label": "Drop", "value": "1" }, { "label": "Roll", "value": "2" },
           { "label": "Wipe", "value": "3" }, { "label": "Airport board", "value": "5" }, { "label": "Mix (changes each minute)", "value": "4" }] },
-      { "type": "text", "defaultValue": "Battery saver moves only the digits that change. A shake replays the animation and lights the screen." }
+      { "type": "toggle", "messageKey": "SHAKE", "label": "Shake to light and animate", "defaultValue": true },
+      { "type": "text", "defaultValue": "Battery saver moves only the digits that change. The face stays still while you sleep and below 20% battery." }
     ]
   },
   {

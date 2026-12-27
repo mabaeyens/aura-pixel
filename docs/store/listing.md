@@ -17,13 +17,17 @@ A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weat
 - Optional sky colour behind the weather icon in Weather station
 - Optional date row, with your city when you pick one
 - Clock effects: Assemble, Drop, Roll, Wipe, Airport board or a mix of them
-- Still, animated, or a battery saver that only moves the digits that change. Shake your wrist to replay the animation and light the screen
+- Still, animated, or a battery saver that only moves the digits that change. Shake your wrist to replay the animation and light the screen, or turn that off
 - Settings page with a live preview that only shows what applies
 - Weather from your phone's location or a city you type, provided by Open-Meteo
 
 Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
+
+## Release notes (1.5.0)
+
+Easier on the battery: the motion sensor is read once a second instead of five times, so a shake can take up to a second to react. New setting to turn shake off. The face rests while you sleep, under a notification and below 20% battery. The shake light now follows the watch's own backlight setting and timeout. Weather is not fetched again every time you return to the face.
 
 ## Release notes (1.4.0)
 
