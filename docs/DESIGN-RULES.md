@@ -18,20 +18,27 @@ Screen: about 202 ppi, roughly 25 x 29 mm, 64 colours, reflective LCD. At 35 cm 
 
 Gates, any of which caps the score at 50: the time cannot be read at a flash, it cannot be read indoors without the backlight, or must-read text is under 10 px.
 
-## Family scores (estimates from screenshots, not independent)
+## Family scores (2026-12-27)
 
-| Category | Pixel (latest mock) | Essential | LCD |
+Scored from the current store screenshots (Pixel 1.5.0, Essential 1.8.1, LCD 1.10.2) by a reviewer that did not see the earlier scores. A few points of difference is a tie. Contrast on the panel, reading without the backlight and glance time still need the watch.
+
+| Category | Pixel | Essential | LCD |
 |---|---|---|---|
-| Time glance (22) | 20 | 21 | 19 |
-| Secondary legibility (15) | 12 | 14 | 10 |
-| Contrast (13) | 9 | 10 | 10 |
-| Hierarchy and load (12) | 6 | 11 | 6 |
-| Layout (10) | 5 | 9 | 7 |
-| Coherence (10) | 4 | 9 | 9 |
-| Living delight (8) | 7 | 3 | 6 |
-| Colour meaning (5) | 3 | 4 | 4 |
-| Identity and craft (5) | 3 | 4 | 5 |
-| **Total** | **69** | **85** | **76** |
+| Time glance (22) | 20 | 15 | 21 |
+| Secondary legibility (15) | 13 | 14 | 9 |
+| Contrast (13) | 10 | 8 | 11 |
+| Hierarchy and load (12) | 7 | 11 | 6 |
+| Layout (10) | 7 | 8 | 7 |
+| Coherence (10) | 7 | 9 | 6 |
+| Living delight (8) | 7 | 3 | 7 |
+| Colour meaning (5) | 3 | 4 | 3 |
+| Identity and craft (5) | 4 | 4 | 4 |
+| **Total** | **78** | **76** | **74** |
+| Earlier estimate | 69 (a mock) | 85 | 76 |
+
+The earlier estimate used a different, less strict reading, so the change is not all design work.
+
+No gate applies. LCD is the closest: its "SUNSET IN" and "NEXT 12H" captions are 9 px, which would cap it at 50 if they counted as must-read.
 
 ## What well-liked Pebble faces share
 
