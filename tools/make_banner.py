@@ -86,7 +86,7 @@ def main():
     dot_text(d, "PIXEL", 34, 124, 8, font)
     sub = ImageFont.truetype(FONT, 17 * SS)
     small = ImageFont.truetype(FONT, 14 * SS)
-    d.text((34 * SS, 200 * SS), "Pixel weather, three layouts,", font=sub, fill="white")
+    d.text((34 * SS, 200 * SS), "Pixel weather, five layouts,", font=sub, fill="white")
     d.text((34 * SS, 224 * SS), "made your way.", font=sub, fill="white")
     d.text((34 * SS, 278 * SS), "Pebble Time 2   |   Free", font=small, fill=(255, 220, 190))
     img.convert("RGB").resize((W, H), Image.LANCZOS).save(STORE / "banner.png")

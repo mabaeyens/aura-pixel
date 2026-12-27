@@ -76,9 +76,9 @@
       "WX_BASE",
       "WX_SUN",
       "WX_UNIT",
-      "SHOW_WEEK",
       "SHOW_DATE",
-      "TEXT_SIZE",
+      "LINES",
+      "MODE",
       "BEADS",
       "LAYOUT",
       "CLOCK_FX"

@@ -7,8 +7,7 @@ var THEMES = [
   { "label": "Ocean", "value": "2" },
   { "label": "Sunset", "value": "3" },
   { "label": "Neon", "value": "4" },
-  { "label": "Mono", "value": "5" },
-  { "label": "Paper (light)", "value": "6" }
+  { "label": "Mono", "value": "5" }
 ];
 
 var ACCENTS = [{ "label": "Scheme default", "value": "-1" }].concat(
@@ -21,8 +20,11 @@ module.exports = [
     "items": [
       { "type": "heading", "defaultValue": "Look" },
       { "type": "select", "messageKey": "LAYOUT", "label": "Layout", "defaultValue": "1",
-        "options": [{ "label": "Classic", "value": "0" }, { "label": "Sun path", "value": "1" }, { "label": "Ramp", "value": "3" }] },
+        "options": [{ "label": "Classic", "value": "0" }, { "label": "Sun path", "value": "1" }, { "label": "Ramp", "value": "3" },
+                    { "label": "Departure board", "value": "5" }, { "label": "Weather station", "value": "6" }] },
       { "type": "toggle", "messageKey": "BEADS", "label": "Bead dots (bolder)", "defaultValue": false },
+      { "type": "select", "messageKey": "MODE", "label": "Mode", "defaultValue": "0",
+        "options": [{ "label": "Automatic (dark after sunset)", "value": "0" }, { "label": "Always light", "value": "1" }, { "label": "Always dark", "value": "2" }] },
       { "type": "select", "messageKey": "THEME", "label": "Colour scheme", "defaultValue": "0", "options": THEMES },
       { "type": "select", "messageKey": "ACCENT", "label": "Accent", "defaultValue": "-1", "options": ACCENTS },
       { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
@@ -37,11 +39,8 @@ module.exports = [
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Content" },
+      { "type": "toggle", "messageKey": "LINES", "label": "Separator lines", "defaultValue": true },
       { "type": "toggle", "messageKey": "SHOW_DATE", "label": "Date row", "defaultValue": true },
-      { "type": "select", "messageKey": "TEXT_SIZE", "label": "Date and sunset row size", "defaultValue": "0",
-        "options": [{ "label": "Standard", "value": "0" }, { "label": "Tall", "value": "2" }, { "label": "Big", "value": "3" }] },
-      { "type": "text", "defaultValue": "Tall and Big leave out the time left until sunrise or sunset. Big also leaves out the week number, and shows an arrow for sunrise or sunset." },
-      { "type": "toggle", "messageKey": "SHOW_WEEK", "label": "Week number", "defaultValue": true },
       { "type": "select", "messageKey": "HOURS", "label": "Forecast hours", "defaultValue": "3",
         "options": [{ "label": "1", "value": "1" }, { "label": "2", "value": "2" }, { "label": "3", "value": "3" }] },
       { "type": "select", "messageKey": "ROW", "label": "Bottom row", "defaultValue": "1",

@@ -1,25 +1,27 @@
 # Aura Pixel
 
-A pixel-type weather watchface for Pebble Time 2: a double-size date and week row, a dot-matrix clock, pixel weather art, up to three hours of forecast and one optional bottom row.
+A pixel-type weather watchface for Pebble Time 2: a dot-matrix clock on a face laid out like a single device screen, with pixel weather art, up to three hours of forecast, and light and dark modes.
 
 ## Layouts
 
-- **Classic:** date and week, clock, pixel weather art beside the hourly forecast, and one optional bottom row.
-- **Sun path:** the sun (or the moon) crosses an arc from sunrise to sunset over a sky with the current weather, then the clock and up to three forecast columns.
+- **Classic:** the clock, then pixel weather art on a sky colour beside now and the next hours, and one optional bottom row.
+- **Sun path:** the sun (or the moon) crosses an arc from sunrise to sunset over the sky, then the clock and up to three forecast columns.
 - **Ramp:** the clock first, then now and the next hours as bars whose height and colour follow the temperature.
+- **Departure board:** the clock, then now and the next hours as the rows of a timetable.
+- **Weather station:** the current weather, the clock, the next hours in columns and a line of dots between sunrise and sunset.
 
-With the Aura scheme the sky in Sun path follows the sun: day, twilight and night. There, steps, battery or heart rate take the place of the third forecast column.
+With the Aura scheme the sky in Classic and Sun path takes one colour for the weather and the hour, with stars, rain or snow. The top right corner shows the chosen city; with phone location it stays empty.
 
 ## Settings
 
-- **Layout:** Sun path (the default), Ramp or Classic.
+- **Layout:** Sun path (the default), Classic, Ramp, Departure board or Weather station.
+- **Mode:** automatic (dark after sunset), always light or always dark.
+- **Separator lines:** shown, or hidden.
 - **Date row:** shown, or hidden to give its space to the clock and the weather.
-- **Date and sunset row size:** Standard, Tall or Big. Tall and Big leave out the time left until sunrise or sunset; Big also leaves out the week number and shows an arrow for the word.
 - **Bead dots:** bolder dots that touch sideways, in the clock, the Classic weather art and the Ramp bars.
-- **Colour scheme:** Aura (temperature ramp), Christmas, Ocean, Sunset, Neon, Mono or Paper (light), plus an accent override in ten colours. On Aura the default accent takes the current temperature's colour.
-- **Animation:** Still redraws only on a new minute or new weather. Battery saver plays the clock effect on the digits that change and leaves the rest of the screen at rest, for about 1 second (2 with Airport board); a shake plays it all. Animated plays for about 2.5 seconds on each new minute and on a shake: the digits that change play the clock effect, the date row comes in from the left and the bottom row from the right, the forecast arrives one item at a time and the weather art moves.
+- **Colour scheme:** Aura (temperature ramp), Christmas, Ocean, Sunset, Neon or Mono, each with a light and a dark version, plus an accent override in ten colours. On Aura the default accent takes the current temperature's colour.
+- **Animation:** Still redraws only on a new minute or new weather. Battery saver plays the clock effect on the digits that change and leaves the rest of the screen at rest, for about 1 second (2 with Airport board); a shake plays it all. Animated plays for about 2.5 seconds on each new minute and on a shake: the digits that change play the clock effect, the date row comes in from the left and the rows from the right, the forecast arrives one item at a time and the weather art moves.
 - **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
-- **Week number:** shown with the date, or hidden.
 - **Forecast hours:** 1, 2 or 3.
 - **Bottom row:** sunrise or sunset, steps, battery, heart rate, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.
