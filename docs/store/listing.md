@@ -27,6 +27,10 @@ Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
 
+## Release notes (1.7.1)
+
+With the weather source set to Same as the Weather app, a city you pick is no longer ignored when your first Weather app location is your current position: the weather is for that city and its name stays on the date row.
+
 ## Release notes (1.7.0)
 
 Better clock digits, with consistent ends and waists and one dot in the accent colour. The small digits follow the same style. The Departure board now fits three hours. New installs start on it, with the Airport board effect; your settings stay as they are. Battery saver now animates the whole face only when you shake your wrist. Same as the Weather app: a new weather Source setting takes the temperature and sky from the weather provider set on your watch, such as Aura AEMET, for your first weather location. Open-Meteo fills in the rest for that same place.

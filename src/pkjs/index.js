@@ -178,8 +178,9 @@ function locate(phone) {
   var lat = parseFloat(s.LAT), lon = parseFloat(s.LON);
   // Phone location unless it is switched off and a city has been picked.
   var useGps = (s.USE_GPS === undefined) ? true : s.USE_GPS;
-  if (!place && !useGps && !isNaN(lat) && !isNaN(lon)) {
-    fetchWeather(lat, lon, phone);
+  // A picked city wins over the phone's position, and over a reading for that position.
+  if ((!place || place.current) && !useGps && !isNaN(lat) && !isNaN(lon)) {
+    fetchWeather(lat, lon, null);
     return;
   }
   navigator.geolocation.getCurrentPosition(
