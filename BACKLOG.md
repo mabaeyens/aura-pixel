@@ -2,6 +2,7 @@
 
 ## Done
 
+- [2026-12-28] Published 1.6.0: distance, rain, UV, air quality, wind (arrow for direction) and gust rows, three weather readings side by side, Timeline Quick View, a disconnect sign, a sunset symbol and light between set times. Live description updated.
 - [2026-12-27] Published 1.5.0: shake sensor read once a second with an off setting, rest during sleep, under notifications and below 20% battery, system backlight timeout, fewer weather fetches. The dashboard description still needs the new shake wording pasted by hand.
 - [2026-12-27] The repo is public, with a README covering the store link, screenshots, build and credits. Linked from the aura-pebble README and askmira.es.
 - [2026-12-27] The appstore listing is public. askmira.es links to it.
@@ -24,6 +25,8 @@
 
 ## Pending
 
+- Real-watch check of 1.6.0: air quality permission, settings page, disconnect sign, Quick View, set times, distance in kilometres.
+- Store screenshots: none shows the three weather readings yet (the listing already holds five).
 - Real-watch check of 1.4.0: light mode colours, Departure board and Weather station, separator lines, sky colours, row styles, digit legibility and small text.
 - Real-watch check of behaviour: shake sensitivity, the 3 second backlight, clock effect speed and feel, battery, permission prompts. Then pick the default effect.
 - Battery changes, released in 1.5.0 without a watch check: check shake feel with one-second sensor batches, the backlight on the system timeout, rest during sleep, pause under a notification, Still below 20% and the weather request after a restart.
