@@ -700,10 +700,13 @@ module.exports = function clayCustom() {
     [0x0204, 0x088E, 0x0715, 0x0F84, 0x0F84, 0x1FC4]
   ];
 
+  // the preview's wind blows to the north-east
+  function rowGlyph(row) { return row === ROW_WIND ? [0x1F, 0x07, 0x0F, 0x1D, 0x38, 0x70] : ROW_ICONS[row - ROW_STEPS]; }
+
   function drawRowIcon(row, x, y, k, ink) {
     for (var r = 0; r < 6; r++) {
       for (var i = 0; i < 7; i++) {
-        if (ROW_ICONS[row - ROW_STEPS][r] & (0x40 >> i)) { fill(x + i * k, y + r * k, k, k, ink); }
+        if (rowGlyph(row)[r] & (0x40 >> i)) { fill(x + i * k, y + r * k, k, k, ink); }
       }
     }
   }
@@ -760,7 +763,7 @@ module.exports = function clayCustom() {
     }
     for (var r = 0; r < 6; r++) {
       for (var i = 0; i < cols; i++) {
-        var on = sun ? SUN_ICONS[next && next.rising ? 1 : 0][r] & (0x1000 >> i) : ROW_ICONS[id][r] & (0x40 >> i);
+        var on = sun ? SUN_ICONS[next && next.rising ? 1 : 0][r] & (0x1000 >> i) : rowGlyph(S.row)[r] & (0x40 >> i);
         if (on) { fill(x + off + i * ik, iconY + r * ik, ik, ik, ink); }
       }
     }

@@ -72,6 +72,7 @@ typedef struct {
   uint8_t wind[HOURLY];       // in the chosen unit; 255 in any of these = not sent
   uint8_t gusts[HOURLY];
   uint8_t wind_unit;          // the unit wind and gusts arrived in
+  uint8_t wind_dir[HOURLY];   // where it blows to, 1 (north) to 8 clockwise; 0 = not sent
 } Extra;
 
 static Extra s_extra;
@@ -797,10 +798,32 @@ static const uint8_t ROW_ICONS[9][6] = {
   { 0x70, 0x7C, 0x7F, 0x7C, 0x40, 0x40 },
 };
 
+// The eight ways the wind can blow, clockwise from north.
+static const uint8_t ARROWS[8][6] = {
+  { 0x18, 0x3C, 0x7E, 0x18, 0x18, 0x18 },
+  { 0x1F, 0x07, 0x0F, 0x1D, 0x38, 0x70 },
+  { 0x04, 0x06, 0x7F, 0x7F, 0x06, 0x04 },
+  { 0x70, 0x38, 0x1D, 0x0F, 0x07, 0x1F },
+  { 0x18, 0x18, 0x18, 0x7E, 0x3C, 0x18 },
+  { 0x07, 0x0E, 0x5C, 0x78, 0x70, 0x7C },
+  { 0x10, 0x30, 0x7F, 0x7F, 0x30, 0x10 },
+  { 0x7C, 0x70, 0x78, 0x5C, 0x0E, 0x07 },
+};
+
+// A row's symbol. Wind's is an arrow pointing where it blows, when that is known.
+static const uint8_t *row_glyph(int row) {
+  if (row == ROW_WIND && outlook(ROW_WIND) >= 0) {
+    int dir = s_extra.wind_dir[(int)((time(NULL) - s_extra.base) / 3600)];
+    if (dir >= 1 && dir <= 8) return ARROWS[dir - 1];
+  }
+  return ROW_ICONS[row - ROW_STEPS];
+}
+
 static void draw_row_icon(GContext *ctx, int row, int x, int y, int k, uint32_t ink) {
+  const uint8_t *glyph = row_glyph(row);
   for (int r = 0; r < 6; r++) {
     for (int i = 0; i < 7; i++) {
-      if (ROW_ICONS[row - ROW_STEPS][r] & (0x40 >> i)) fill(ctx, x + i * k, y + r * k, k, k, ink);
+      if (glyph[r] & (0x40 >> i)) fill(ctx, x + i * k, y + r * k, k, k, ink);
     }
   }
 }
@@ -834,7 +857,6 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
   const Theme *th = theme();
   if (s_cfg.row == ROW_THREE) { draw_three(ctx, w, y, k); return; }
   bool sun = s_cfg.row == ROW_SUN, rising = false;
-  int id = sun ? 0 : s_cfg.row - ROW_STEPS;
   char value[12], rest[12] = "";
   extra_value(value, sizeof(value));
   int32_t when;
@@ -868,7 +890,7 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
   }
   for (int r = 0; r < 6; r++) {
     for (int i = 0; i < cols; i++) {
-      bool on = sun ? SUN_ICONS[rising][r] & (0x1000 >> i) : ROW_ICONS[id][r] & (0x40 >> i);
+      bool on = sun ? SUN_ICONS[rising][r] & (0x1000 >> i) : row_glyph(s_cfg.row)[r] & (0x40 >> i);
       if (on) fill(ctx, x + off + i * ik, icon_y + r * ik, ik, ik, ink);
     }
   }
@@ -1699,6 +1721,9 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
       if (hours && hours->length == HOURLY) memcpy(INTO[i], hours->value->data, HOURLY);
       else memset(INTO[i], 255, HOURLY);
     }
+    Tuple *dir = dict_find(iter, MESSAGE_KEY_WX_WIND_DIR);
+    if (dir && dir->length == HOURLY) memcpy(s_extra.wind_dir, dir->value->data, HOURLY);
+    else memset(s_extra.wind_dir, 0, HOURLY);
     s_extra.base = s_wx.base;
     Tuple *unit = dict_find(iter, MESSAGE_KEY_WX_WIND_UNIT);
     if (unit) s_extra.wind_unit = unit->value->int32;

@@ -9,21 +9,27 @@ Aura Pixel
 A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weather art drawn dot by dot, and the next hours at a glance.
 
 - Five layouts: Sun path, Classic, Ramp, Departure board and Weather station
-- Light and dark modes, switching with sunrise and sunset or fixed
+- Light and dark modes, switching with sunrise and sunset or fixed, by the sun or between times you set
 - Six colour themes, including a Christmas one, and ten accent colours
 - Optional separator lines and bolder bead dots
 - Show one, two or three upcoming hours
-- Bottom row with sunset and sunrise, steps, battery or heart rate, or nothing, as a centred value or with dots, and your own step goal
+- Bottom row with sunset and sunrise, steps, distance, battery, heart rate, chance of rain, UV index, air quality, wind (with an arrow for its direction) or gusts, or nothing, as a centred value or with dots, and your own step goal
+- Or three weather readings side by side, picked from rain, UV, air quality, wind and gusts
+- Makes room for Timeline Quick View, and shows a sign when the phone is out of reach
 - Optional sky colour behind the weather icon in Weather station
 - Optional date row, with your city when you pick one
 - Clock effects: Assemble, Drop, Roll, Wipe, Airport board or a mix of them
 - Still, animated, or a battery saver that only moves the digits that change. Shake your wrist to replay the animation and light the screen, or turn that off
 - Settings page with a live preview that only shows what applies
-- Weather from your phone's location or a city you type, provided by Open-Meteo
+- Weather from your phone's location or a city you type, provided by Open-Meteo, with air quality from the Copernicus Atmosphere Monitoring Service
 
 Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
+
+## Release notes (1.6.0)
+
+New bottom rows: distance walked, chance of rain, UV index, air quality, wind and wind gusts, with wind shown as an arrow pointing where it blows. Or pick three weather readings to sit side by side. The face makes room for Timeline Quick View, shows a sign when the phone is out of reach, gives the sunset row its own symbol, and can switch to the light theme between times you set. The face only asks for the weather data it shows.
 
 ## Release notes (1.5.0)
 

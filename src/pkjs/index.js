@@ -56,11 +56,17 @@ function toMessage(d, fahrenheit, rows, windUnit) {
   var first = 0;
   while (first + 1 < h.time.length && h.time[first + 1] <= now) { first++; }
 
-  var hourly = [], extra = {};
+  var hourly = [], extra = {}, windDir = [];
+  var arrow = rows.indexOf(ROW_WIND) >= 0;
   for (var i = 0; i < HOURLY; i++) {
     var k = Math.min(first + i, h.time.length - 1);
     var t = Math.round(h.temperature_2m[k]) + TEMP_BIAS;
     hourly.push(Math.max(0, Math.min(255, t)), codeByte(h.weather_code[k], h.is_day[k]));
+    if (arrow) {
+      // the forecast says where it comes from, in degrees; the watch's arrow shows where it goes
+      var from = h.wind_direction_10m[k];
+      windDir[i] = typeof from === 'number' ? Math.round((from + 180) / 45) % 8 + 1 : 0;
+    }
     rows.forEach(function (row) {
       var names = HOURLY_NAMES[row];
       if (!names) { return; }
@@ -79,6 +85,7 @@ function toMessage(d, fahrenheit, rows, windUnit) {
     'WX_SUN': int32Bytes([d.daily.sunrise[0], d.daily.sunset[0], d.daily.sunrise[1], d.daily.sunset[1]]),
     'WX_UNIT': fahrenheit ? 1 : 0
   };
+  if (arrow) { message.WX_WIND_DIR = windDir; }
   Object.keys(extra).forEach(function (key) { message[key] = extra[key]; });
   return message;
 }
@@ -119,7 +126,8 @@ function fetchWeather(lat, lon) {
   var fahrenheit = !!settings().UNITS;
   var rows = wanted(), windUnit = +settings().WIND_UNIT || 0;
   var extra = rows.map(function (row) { return HOURLY_NAMES[row] ? ',' + HOURLY_NAMES[row][0] : ''; })
-    .filter(function (name, i, all) { return all.indexOf(name) === i; }).join('');
+    .filter(function (name, i, all) { return all.indexOf(name) === i; }).join('') +
+    (rows.indexOf(ROW_WIND) >= 0 ? ',wind_direction_10m' : '');
   lat = Number(lat).toFixed(2);
   lon = Number(lon).toFixed(2);
   // one request for all the weather: nine hours of it, and two days of sun times

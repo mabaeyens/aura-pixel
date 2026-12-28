@@ -30,7 +30,7 @@ With the Aura scheme the sky in Classic and Sun path takes one colour for the we
 - **Forecast hours:** 1, 2 or 3.
 - **Bottom row:** sunrise or sunset, steps, distance walked, battery, heart rate, chance of rain, UV index, air quality, wind, wind gusts, three of those weather readings side by side, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
 - **Bottom row style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, from 40 to 180 beats a minute, or through the day or night up to the next sunrise or sunset.
-- **Weather rows:** the chance of rain is the highest of this hour and the next two, UV is this hour's index, air quality is the European index, and wind and gusts are at 10 m, in km/h, mph or m/s. The symbol and dots take their colour from Aura's scales.
+- **Weather rows:** the chance of rain is the highest of this hour and the next two, UV is this hour's index, air quality is the European index, and wind and gusts are at 10 m, in km/h, mph or m/s. Wind's symbol is an arrow pointing where the wind blows. The symbol and dots take their colour from Aura's scales.
 - **Three weather readings:** any three of rain, UV, air quality, wind and gusts, each as a symbol and a value. In Sun path they take the place of the forecast hours. Distance shows in kilometres or miles as the watch is set, and its dots run to your step goal at 0.75 m a step.
 
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.
