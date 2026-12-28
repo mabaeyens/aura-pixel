@@ -158,8 +158,8 @@ module.exports = function clayCustom() {
 
   // ---- Preview ---------------------------------------------------------------
   // Function for function after aura-pixel.c, at rest and through a burst.
-  var FONT = {"A":[14,17,17,31,17,17,17],"B":[30,17,17,30,17,17,30],"C":[14,17,16,16,16,17,14],"D":[30,17,17,17,17,17,30],"E":[31,16,16,30,16,16,31],"F":[31,16,16,30,16,16,16],"G":[14,17,16,23,17,17,15],"H":[17,17,17,31,17,17,17],"I":[14,4,4,4,4,4,14],"J":[7,2,2,2,2,18,12],"K":[17,18,20,24,20,18,17],"L":[16,16,16,16,16,16,31],"M":[17,27,21,21,17,17,17],"N":[17,25,21,19,17,17,17],"O":[14,17,17,17,17,17,14],"P":[30,17,17,30,16,16,16],"Q":[14,17,17,17,21,18,13],"R":[30,17,17,30,20,18,17],"S":[15,16,16,14,1,1,30],"T":[31,4,4,4,4,4,4],"U":[17,17,17,17,17,17,14],"V":[17,17,17,17,17,10,4],"W":[17,17,17,21,21,21,10],"X":[17,17,10,4,10,17,17],"Y":[17,17,10,4,4,4,4],"Z":[31,1,2,4,8,16,31],"0":[14,17,19,21,25,17,14],"1":[4,12,4,4,4,4,14],"2":[14,17,1,6,8,16,31],"3":[30,1,1,14,1,1,30],"4":[2,6,10,18,31,2,2],"5":[31,16,30,1,1,17,14],"6":[6,8,16,30,17,17,14],"7":[31,1,2,4,8,8,8],"8":[14,17,17,14,17,17,14],"9":[14,17,17,15,1,2,12]," ":[0,0,0,0,0,0,0],":":[0,4,4,0,4,4,0],"%":[25,26,2,4,8,11,19],"+":[0,4,4,31,4,4,0],"-":[0,0,0,31,0,0,0],".":[0,0,0,0,0,12,12],"/":[1,2,2,4,8,8,16],"\u00b0":[12,18,18,12,0,0,0]};
-  var DIGITS = [[62,127,99,99,99,99,99,99,99,127,62],[12,28,60,12,12,12,12,12,12,63,63],[62,127,99,3,7,14,28,56,112,127,127],[126,127,3,3,62,62,3,3,3,127,126],[6,14,30,54,102,102,127,127,6,6,6],[127,127,96,96,126,127,3,3,99,127,62],[62,127,96,96,126,127,99,99,99,127,62],[127,127,3,7,6,14,12,28,24,24,24],[62,127,99,99,62,62,99,99,99,127,62],[62,127,99,99,99,127,63,3,3,127,62]];
+  var FONT = {"A":[14,17,17,31,17,17,17],"B":[30,17,17,30,17,17,30],"C":[14,17,16,16,16,17,14],"D":[30,17,17,17,17,17,30],"E":[31,16,16,30,16,16,31],"F":[31,16,16,30,16,16,16],"G":[14,17,16,23,17,17,15],"H":[17,17,17,31,17,17,17],"I":[14,4,4,4,4,4,14],"J":[7,2,2,2,2,18,12],"K":[17,18,20,24,20,18,17],"L":[16,16,16,16,16,16,31],"M":[17,27,21,21,17,17,17],"N":[17,25,21,19,17,17,17],"O":[14,17,17,17,17,17,14],"P":[30,17,17,30,16,16,16],"Q":[14,17,17,17,21,18,13],"R":[30,17,17,30,20,18,17],"S":[14,16,16,14,1,1,14],"T":[31,4,4,4,4,4,4],"U":[17,17,17,17,17,17,14],"V":[17,17,17,17,17,10,4],"W":[17,17,17,21,21,21,10],"X":[17,17,10,4,10,17,17],"Y":[17,17,10,4,4,4,4],"Z":[31,1,2,4,8,16,31],"0":[14,17,17,17,17,17,14],"1":[4,12,4,4,4,4,14],"2":[14,17,1,6,8,16,31],"3":[14,1,1,14,1,1,14],"4":[2,6,10,18,31,2,2],"5":[30,16,30,1,1,17,14],"6":[14,16,16,30,17,17,14],"7":[31,1,2,4,8,8,8],"8":[14,17,17,14,17,17,14],"9":[14,17,17,15,1,1,14]," ":[0,0,0,0,0,0,0],":":[0,4,4,0,4,4,0],"%":[25,26,2,4,8,11,19],"+":[0,4,4,31,4,4,0],"-":[0,0,0,31,0,0,0],".":[0,0,0,0,0,12,12],"/":[1,2,2,4,8,8,16],"\u00b0":[12,18,18,12,0,0,0]};
+  var DIGITS = [[62,127,99,99,99,99,99,99,99,127,62],[12,28,60,12,12,12,12,12,12,63,63],[62,127,99,3,7,14,28,56,112,127,127],[62,127,3,3,62,62,3,3,3,127,62],[6,14,30,54,102,102,127,127,6,6,6],[126,127,96,96,126,127,3,3,99,127,62],[62,127,96,96,126,127,99,99,99,127,62],[127,127,3,7,6,14,12,28,24,24,24],[62,127,99,99,62,62,99,99,99,127,62],[62,127,99,99,127,63,3,3,3,127,62]];
   var ICONS = [[[64,584,272,224,1772,224,272,584,64],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[8,34,28,29,28,0,0,0,0],[0,0,0,0,896,1984,4064,4080,2016],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[0,112,248,2044,4094,4095,4095,2046,0],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[0,1020,0,4095,0,2046,0,1020,0],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,0,0,0,0],[112,248,1020,2046,2046,1020,0,0,0],[0,0,0,0,0,0,0,292,584]],[[0,0,0,0,0,0,0,0,0],[112,248,1020,2046,2046,1020,0,1092,272],[0,0,0,0,0,0,0,0,0]],[[0,0,0,0,0,48,96,48,64],[112,248,1020,2046,2046,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[8,2,0,1,0,0,0,0,0],[0,224,496,2040,4092,4092,2040,0,0],[0,0,0,0,0,0,0,584,1168]],[[768,1538,3591,3586,3840,3968,4088,2032,992],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],[[24,48,48,56,31,14,0,0,0],[0,0,0,0,896,1984,4064,4080,2016],[0,0,0,0,0,0,0,0,0]],[[24,48,16,8,7,6,0,0,0],[0,0,896,1984,4064,4080,2016,0,0],[0,0,0,0,0,0,0,584,1168]]];
   // the 64 colours as the watch screen shows them, in r, g, b order
   var SCREEN = '000000001e410043870068ca2b4a2c27514f16638d007dce5e98605c9b7257a5a24cb4db8ee3918ee69e8aebc084f5f14a161b48274840488a2f6bcc564e365454544f67904180d0759a64759d7671a6a469b5dd9ee5949de7a09becc295f6f299353f983e5a9556948f74d29d5b4d9d60649a70999587d5afa072aea382abababa7bae2c9e89dc9eaa7c7f0c8c3f9f7e35462e25874e16aa3de83dce66e6be6727ce37fa7e194dff1aa86f1ad93efb5b8ecc3ebffeeabfff1b5fff6d3ffffff';
@@ -197,7 +197,7 @@ module.exports = function clayCustom() {
 
   var px = new Array(W * H);
   // Settings, weather, the moment shown and the burst frame (-1 at rest).
-  var S, WX, NOW, frame = -1, buildAll = false, saver = false, sTime = '', sPrev = '';
+  var S, WX, NOW, frame = -1, buildAll = false, sTime = '', sPrev = '';
 
   function div(a, b) { return (a / b) | 0; }   // C integer division
   var light = false;   // the mode of the frame being drawn
@@ -269,7 +269,7 @@ module.exports = function clayCustom() {
   }
 
   function slide(distance, delay) {
-    if (sceneFrame() < 0) { return 0; }
+    if (frame < 0) { return 0; }
     var t = Math.max(0, frame - delay);
     if (t >= SCROLL_FRAMES) { return 0; }
     var left = SCROLL_FRAMES - t;
@@ -287,12 +287,20 @@ module.exports = function clayCustom() {
     fill(x, y + 1, w, h - 2, c);
   }
 
+  // The first dot of a digit's top row takes the accent.
+  function dotColour(d, row, col, colour) {
+    var r = 0, k = 0;
+    while (!DIGITS[d][r]) { r++; }
+    while (!(DIGITS[d][r] & (64 >> k))) { k++; }
+    return row === r && col === k ? accent() : colour;
+  }
+
   function drawBoardDigit(d, x, y, pw, ph, build, seed, colour) {
     for (var row = 0; row < 11; row++) {
       for (var col = 0; col < 7; col++) {
         var cell = seed * 100 + row * 7 + col;
         var on = build < 5 + 2 * seed + hash(cell, 1) % 8 ? hash(cell, build + 2) % 2 : DIGITS[d][row] & (64 >> col);
-        if (on) { roundDot(x + col * pw, y + row * ph, pw - 1, ph - 1, colour); }
+        if (on) { roundDot(x + col * pw, y + row * ph, pw - 1, ph - 1, dotColour(d, row, col, colour)); }
       }
     }
   }
@@ -304,7 +312,7 @@ module.exports = function clayCustom() {
       for (var col = 0; col < 7; col++) {
         var dot = x + col * pw;
         if (!(DIGITS[d][row] & (64 >> col)) || dot < from || dot >= to) { continue; }
-        roundDot(dot, y + at * ph, pw - 1, ph - 1, colour);
+        roundDot(dot, y + at * ph, pw - 1, ph - 1, dotColour(d, row, col, colour));
       }
     }
   }
@@ -344,15 +352,14 @@ module.exports = function clayCustom() {
           left = t < 5 ? 5 - t : 0;
           dy = div(-(left * left) * (y + 11 * ph), 25);
         }
-        roundDot(x + col * pw + dx, y + row * ph + dy, pw - 1, ph - 1, colour);
+        roundDot(x + col * pw + dx, y + row * ph + dy, pw - 1, ph - 1, dotColour(d, row, col, colour));
       }
     }
   }
 
-  function sceneFrame() { return saver ? -1 : frame; }
 
   function wipeBar(x, w, y, h, colour) {
-    if (clockFx() !== FX_WIPE || saver || frame < 0 || frame >= CLOCK_FRAMES) { return; }
+    if (clockFx() !== FX_WIPE || frame < 0 || frame >= CLOCK_FRAMES) { return; }
     var edge = div(frame * W, CLOCK_FRAMES) + 2;
     if (edge >= x && edge < x + w) { fill(edge, y, 3, h, colour); }
   }
@@ -537,7 +544,7 @@ module.exports = function clayCustom() {
   function drawWeatherDots(x0, y0, pitch, code) {
     var th = theme(), g = [];
     for (var n = 0; n < ART_N; n++) { g.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); }
-    composeArt(g, category(code & ~NIGHT), code & NIGHT, sceneFrame() < 0 ? 0 : sceneFrame());
+    composeArt(g, category(code & ~NIGHT), code & NIGHT, frame < 0 ? 0 : frame);
     var inks = [0, th.sun, th.moon, th.cloud, th.water,
                 th.water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500];
     for (var y = 0; y < ART_N; y++) {
@@ -626,6 +633,7 @@ module.exports = function clayCustom() {
   // ---- The frame: header, separators, footer
 
   var HEADER_H = 23, FOOTER_Y = 203, COLUMNS_Y = 178, BOARD_FOOT = 191, SKY_END = 93;
+  var boardFoot = BOARD_FOOT;   // lower when the departure board is tight
 
   function ruleH(x, y, w) { if (S.lines) { fill(x, y, w, 1, theme().rule); } }
   function ruleV(x, y, h) { if (S.lines) { fill(x, y, 1, h, theme().rule); } }
@@ -718,7 +726,7 @@ module.exports = function clayCustom() {
       var x = i * cw + div(cw - (14 + 5 + textWidth(value, 2)), 2) + off;
       drawRowIcon(row, x, ty + 1, 2, outlookColour(row, parseInt(value, 10)));
       text(x + 19, ty, value, 2, theme().fg);
-      if (i) { ruleV(i * cw - 1, k === 3 ? BOARD_FOOT + 1 : FOOTER_Y + 1, k === 3 ? H - BOARD_FOOT - 1 : H - FOOTER_Y - 1); }
+      if (i) { ruleV(i * cw - 1, k === 3 ? boardFoot + 1 : FOOTER_Y + 1, k === 3 ? H - boardFoot - 1 : H - FOOTER_Y - 1); }
     }
   }
 
@@ -866,7 +874,7 @@ module.exports = function clayCustom() {
       var pitch = div(Math.min(room, 84), ART_N);
       var ax = div(84 - ART_N * pitch + 1, 2), ay = split + 1 + div(room - ART_N * pitch + 1, 2);
       if ((now.code & NIGHT) && category(now.code & ~NIGHT) === CLEAR) {
-        skyWeather(sky, now.code, sceneFrame() < 0 ? 0 : sceneFrame(),
+        skyWeather(sky, now.code, frame < 0 ? 0 : frame,
                    [[ax - 2, ay - 2, ART_N * pitch + 4, ART_N * pitch + 4]]);
       }
       drawWeatherDots(ax, ay, pitch, now.code);
@@ -932,7 +940,7 @@ module.exports = function clayCustom() {
   }
 
   function drawSunPath() {
-    var span = sunSpan(), now = currentWeather(), t = sceneFrame() < 0 ? 0 : sceneFrame(), th = theme();
+    var span = sunSpan(), now = currentWeather(), t = frame < 0 ? 0 : frame, th = theme();
     var ink = light ? 0xFFFFFF : th.fg;
     var lit = span && span.night ? th.moon : th.sun;
     var top = S.date ? HEADER_H : 0;
@@ -1085,11 +1093,24 @@ module.exports = function clayCustom() {
     var ph = S.date ? 7 : 8;
     var clockY = top + 5, split = clockY + 11 * ph + 4;
     var room = bottom - split - 1;
-    var rows = Math.min(1 + S.hours, div(room, 26));
-    var rh = div(room, rows);
+    var rows = 1 + S.hours;
+    // Three hours and the bottom row do not fit at the usual spacing, as on the watch.
+    var tight = row && S.hours === 3 && div(room, 26) < rows;
+    if (rows > div(room, 26) && !tight) { rows = div(room, 26); }
+    var rh = div(room, rows), first = split + 1, drop = 0, valueY = 200;
+    boardFoot = BOARD_FOOT;
+    if (tight) {
+      clockY = top + 3;
+      split = clockY + 11 * ph + 2;
+      rh = 24;
+      first = split;
+      drop = 2;
+      boardFoot = split + rows * rh;
+      valueY = boardFoot + 1 + div(H - boardFoot - 1 - 21, 2);
+    }
     for (var i = 0; i < rows; i++) {
       var w = i ? hourAt(i) : currentWeather();
-      var y = split + 1 + i * rh, ty = y + div(rh - 21, 2);
+      var y = first + i * rh, ty = y + (tight ? drop : div(rh - 21, 2));
       var move = slide(W, 2 * i);
       var label = 'NOW';
       if (i) {
@@ -1104,8 +1125,8 @@ module.exports = function clayCustom() {
     }
     ruleH(0, split, W);
     if (row) {
-      ruleH(0, BOARD_FOOT, W);
-      drawRowValue(200, 3);
+      ruleH(0, boardFoot, W);
+      drawRowValue(valueY, 3);
     }
     if (S.date) { drawHeader(); }
     drawClock(clockY, 6, ph);
@@ -1139,7 +1160,7 @@ module.exports = function clayCustom() {
       var sky = [0, top, 72, split - top];
       fill(sky[0], sky[1], sky[2], sky[3], skyColour(now));
       if (now && (now.code & NIGHT) && category(now.code & ~NIGHT) === CLEAR) {
-        skyWeather(sky, now.code, sceneFrame() < 0 ? 0 : sceneFrame(), [[16, mid - 15, 40, 31]]);
+        skyWeather(sky, now.code, frame < 0 ? 0 : frame, [[16, mid - 15, 40, 31]]);
       }
     }
     if (now) { drawIcon(18, mid - 13, now.code, 3, !!S.stationSky && S.theme === 0); }
@@ -1160,7 +1181,6 @@ module.exports = function clayCustom() {
     NOW = state.now;
     frame = state.frame;
     buildAll = state.buildAll;
-    saver = !!state.saver;
     sTime = state.time;
     sPrev = state.prev;
     var span = sunSpan();
@@ -1243,16 +1263,16 @@ module.exports = function clayCustom() {
                lines: value('LINES', 1), stationSky: value('STATION_SKY', 0), windUnit: value('WIND_UNIT', 0), slots: [value('SLOT1', 6) || 6, value('SLOT2', 9) || 9, value('SLOT3', 7) || 7], rowStyle: value('ROW_STYLE', 0), stepGoal: value('STEP_GOAL', 0) > 0 ? Math.min(60000, Math.max(1000, value('STEP_GOAL', 0))) : 10000,
                mode: value('MODE', 0), from: clock('LIGHT_FROM', 360), to: clock('DARK_FROM', 1380), animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
                theme: value('THEME', 0), accent: value('ACCENT', -1),
-               date: value('SHOW_DATE', 1), layout: value('LAYOUT', 1), beads: value('BEADS', 0),
-               clockfx: value('CLOCK_FX', 0), h24: h24 };
+               date: value('SHOW_DATE', 1), layout: value('LAYOUT', 5), beads: value('BEADS', 0),
+               clockfx: value('CLOCK_FX', 5), h24: h24 };
     }
 
-    function paint(step, minuteOnly) {
+    function paint(step) {
       var now = Math.floor(Date.now() / 1000);
       var s = settings();
       var time = timeText(now, h24);
       var screen = render({ settings: s, weather: sample(now, !!value('UNITS', 0)), now: now,
-                            frame: step, buildAll: step >= 0 && !minuteOnly, saver: minuteOnly, time: time,
+                            frame: step, buildAll: step >= 0, time: time,
                             prev: step >= 0 ? timeText(now - 60, h24) : time });
       if (!context) { return; }
       var image = context.createImageData(W, H);
@@ -1274,14 +1294,12 @@ module.exports = function clayCustom() {
     function play() {
       stop();
       if (!value('ANIMATE', 1)) { paint(-1); return; }
-      var saving = value('ANIMATE', 1) === 2;
-      var end = !saving ? FRAMES : value('CLOCK_FX', 0) === FX_BOARD ? BOARD_FRAMES : CLOCK_FRAMES;
       var step = 0;
-      paint(0, saving);
+      paint(0);
       timer = setInterval(function () {
         step++;
-        if (step >= end) { stop(); paint(-1); return; }
-        paint(step, saving);
+        if (step >= FRAMES) { stop(); paint(-1); return; }
+        paint(step);
       }, FRAME_MS);
     }
 

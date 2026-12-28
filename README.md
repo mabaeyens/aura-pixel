@@ -14,19 +14,19 @@ A pixel-type weather watchface for Pebble Time 2: a dot-matrix clock on a face l
 - **Departure board:** the clock, then now and the next hours as the rows of a timetable.
 - **Weather station:** the current weather, the clock, the next hours in columns and a line of dots between sunrise and sunset.
 
-With the Aura scheme the sky in Classic and Sun path takes one colour for the weather and the hour, with stars, rain or snow. The top right corner shows the chosen city; with phone location it stays empty.
+With the Aura scheme the sky in Classic and Sun path takes one colour for the weather and the hour, with stars, rain or snow. The date row shows the city the weather is for, from your settings or from the Weather app; with phone location it shows the month instead.
 
 ## Settings
 
-- **Layout:** Sun path (the default), Classic, Ramp, Departure board or Weather station.
+- **Layout:** Departure board (the default), Sun path, Classic, Ramp or Weather station.
 - **Mode:** automatic (dark after sunset), always light or always dark.
 - **Separator lines:** shown, or hidden.
 - **Weather station icon:** plain, or on the sky colour as in Classic (other schemes use their panel colour). Off by default.
 - **Date row:** shown, or hidden to give its space to the clock and the weather.
 - **Bead dots:** bolder dots that touch sideways, in the clock, the Classic weather art and the Ramp bars.
 - **Colour scheme:** Aura (temperature ramp), Christmas, Ocean, Sunset, Neon or Mono, each with a light and a dark version, plus an accent override in ten colours. On Aura the default accent takes the current temperature's colour.
-- **Animation:** Still redraws only on a new minute or new weather. Battery saver plays the clock effect on the digits that change and leaves the rest of the screen at rest, for about 1 second (2 with Airport board); a shake plays it all. Animated plays for about 2.5 seconds on each new minute and on a shake: the digits that change play the clock effect, the date row comes in from the left and the rows from the right, the forecast arrives one item at a time and the weather art moves.
-- **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
+- **Animation:** Still redraws only on a new minute or new weather. Battery saver changes the minutes as Still does and plays the whole face only when you shake the watch (and when the face opens). Animated plays for about 2.5 seconds on each new minute and on a shake: the digits that change play the clock effect, the date row comes in from the left and the rows from the right, the forecast arrives one item at a time and the weather art moves.
+- **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (the default: each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
 - **Forecast hours:** 1, 2 or 3.
 - **Bottom row:** sunrise or sunset, steps, distance walked, battery, heart rate, chance of rain, UV index, air quality, wind, wind gusts, three of those weather readings side by side, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
 - **Bottom row style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, from 40 to 180 beats a minute, or through the day or night up to the next sunrise or sunset.
@@ -51,9 +51,13 @@ Shaking the watch lights the screen and, unless the animation is set to Still, p
 
 The face redraws once a minute when still. The animation stops while a notification covers the face, while you sleep and below 20% battery, and shake detection stops in the first two cases too. Sleep detection needs the Health permission.
 
+## Same as the Weather app
+
+In the weather settings, Source can be set to Same as the Weather app: the temperature, sky and forecast then come from the weather provider set on the watch (such as [Aura AEMET](https://apps.repebble.com/bd45eabbb9874367905eaed4)) for your first weather location. Open-Meteo is asked about that same place for what the provider does not have. If the provider has nothing for it, Open-Meteo is used with the face's own location.
+
 ## Privacy
 
-Weather comes from [Open-Meteo](https://open-meteo.com), which receives the coordinates of the phone or of the chosen city, rounded to two decimals (about 1 km), for the forecast and, if the bottom row shows it, the air quality. The city search sends the typed text to the Open-Meteo geocoder. Steps and heart rate stay on the watch. Needs Pebble mobile app 2.0.0 or newer.
+Weather comes from [Open-Meteo](https://open-meteo.com), which receives the coordinates of the phone, of the chosen city or of your first Weather app location, rounded to two decimals (about 1 km), for the forecast and, if the bottom row shows it, the air quality. The city search sends the typed text to the Open-Meteo geocoder. Steps and heart rate stay on the watch. Needs Pebble mobile app 2.0.0 or newer.
 
 ## Design origin
 

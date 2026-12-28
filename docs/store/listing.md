@@ -17,15 +17,19 @@ A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weat
 - Or three weather readings side by side, picked from rain, UV, air quality, wind and gusts
 - Makes room for Timeline Quick View, and shows a sign when the phone is out of reach
 - Optional sky colour behind the weather icon in Weather station
-- Optional date row, with your city when you pick one
+- Optional date row, with the city the weather is for
 - Clock effects: Assemble, Drop, Roll, Wipe, Airport board or a mix of them
-- Still, animated, or a battery saver that only moves the digits that change. Shake your wrist to replay the animation and light the screen, or turn that off
+- Still, animated, or a battery saver that animates only when you shake your wrist. Shaking also lights the screen, or turn that off
 - Settings page with a live preview that only shows what applies
-- Weather from your phone's location or a city you type, provided by Open-Meteo, with air quality from the Copernicus Atmosphere Monitoring Service
+- Weather from your phone's location or a city you type, or the same as the Weather app, provided by Open-Meteo or your watch's weather provider, with air quality from the Copernicus Atmosphere Monitoring Service
 
 Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
+
+## Release notes (1.7.0)
+
+Better clock digits, with consistent ends and waists and one dot in the accent colour. The small digits follow the same style. The Departure board now fits three hours. New installs start on it, with the Airport board effect; your settings stay as they are. Battery saver now animates the whole face only when you shake your wrist. Same as the Weather app: a new weather Source setting takes the temperature and sky from the weather provider set on your watch, such as Aura AEMET, for your first weather location. Open-Meteo fills in the rest for that same place.
 
 ## Release notes (1.6.0)
 

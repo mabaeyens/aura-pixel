@@ -5,6 +5,7 @@
 
 var Clay = require('pebble-clay');
 var clayConfig = require('./config');
+var phoneWeather = require('./phone-weather');
 
 var clay = new Clay(clayConfig, require('./clay-custom'));
 
@@ -122,7 +123,18 @@ function airQuality(lat, lon, done) {
     function () { done(null); });
 }
 
-function fetchWeather(lat, lon) {
+// The name for the date row: the place the weather is for, empty when that is the phone's position.
+function placeName(phone) {
+  var s = settings(), place = phone && phone.place;
+  if (place) { return place.current ? '' : place.name || ''; }
+  var useGps = (s.USE_GPS === undefined) ? true : s.USE_GPS;
+  return !useGps && !isNaN(parseFloat(s.LAT)) && !isNaN(parseFloat(s.LON)) ? String(s.CITY || '') : '';
+}
+
+var fetches = 0;   // a slower, older fetch must not overwrite a newer one
+
+function fetchWeather(lat, lon, phone) {
+  var mine = ++fetches;
   var fahrenheit = !!settings().UNITS;
   var rows = wanted(), windUnit = +settings().WIND_UNIT || 0;
   var extra = rows.map(function (row) { return HOURLY_NAMES[row] ? ',' + HOURLY_NAMES[row][0] : ''; })
@@ -139,8 +151,13 @@ function fetchWeather(lat, lon) {
             (fahrenheit ? '&temperature_unit=fahrenheit' : '');
   getJson(url, function (d) {
     var message;
-    try { message = toMessage(d, fahrenheit, rows, windUnit); } catch (e) { console.log('weather: bad response'); return; }
+    try {
+      phoneWeather.overlay(d, phone, d.hourly.time, fahrenheit, windUnit);
+      message = toMessage(d, fahrenheit, rows, windUnit);
+      message.CITY = placeName(phone);
+    } catch (e) { console.log('weather: bad response'); return; }
     airQuality(lat, lon, function (aqi) {
+      if (mine !== fetches) { return; }
       if (aqi !== null) { message.WX_AQI = aqi; }
       Pebble.sendAppMessage(message, function () {
         localStorage.setItem(SENT_KEY, String(Date.now()));
@@ -151,15 +168,22 @@ function fetchWeather(lat, lon) {
 
 function locateAndFetch() {
   var s = settings();
+  phoneWeather.get(String(s.WX_SOURCE) === '1', locate, locateAndFetch);
+}
+
+// The provider's location comes first; without one, the face's own setting.
+function locate(phone) {
+  var s = settings(), place = phone && phone.place;
+  if (place && !place.current) { fetchWeather(place.lat, place.lon, phone); return; }
   var lat = parseFloat(s.LAT), lon = parseFloat(s.LON);
   // Phone location unless it is switched off and a city has been picked.
   var useGps = (s.USE_GPS === undefined) ? true : s.USE_GPS;
-  if (!useGps && !isNaN(lat) && !isNaN(lon)) {
-    fetchWeather(lat, lon);
+  if (!place && !useGps && !isNaN(lat) && !isNaN(lon)) {
+    fetchWeather(lat, lon, phone);
     return;
   }
   navigator.geolocation.getCurrentPosition(
-    function (pos) { fetchWeather(pos.coords.latitude, pos.coords.longitude); },
+    function (pos) { fetchWeather(pos.coords.latitude, pos.coords.longitude, phone); },
     function () { console.log('weather: no location'); },
     { timeout: 15000, maximumAge: 600000 }
   );

@@ -24,7 +24,7 @@ module.exports = [
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Look" },
-      { "type": "select", "messageKey": "LAYOUT", "label": "Layout", "defaultValue": "1",
+      { "type": "select", "messageKey": "LAYOUT", "label": "Layout", "defaultValue": "5",
         "options": [{ "label": "Classic", "value": "0" }, { "label": "Sun path", "value": "1" }, { "label": "Ramp", "value": "3" },
                     { "label": "Departure board", "value": "5" }, { "label": "Weather station", "value": "6" }] },
       { "type": "select", "messageKey": "MODE", "label": "Mode", "defaultValue": "0",
@@ -79,11 +79,11 @@ module.exports = [
       { "type": "heading", "defaultValue": "Motion" },
       { "type": "select", "messageKey": "ANIMATE", "label": "Animation", "defaultValue": "1",
         "options": [{ "label": "Still", "value": "0" }, { "label": "Battery saver", "value": "2" }, { "label": "Animated", "value": "1" }] },
-      { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "0",
+      { "type": "select", "messageKey": "CLOCK_FX", "label": "Clock effect", "defaultValue": "5",
         "options": [{ "label": "Assemble", "value": "0" }, { "label": "Drop", "value": "1" }, { "label": "Roll", "value": "2" },
           { "label": "Wipe", "value": "3" }, { "label": "Airport board", "value": "5" }, { "label": "Mix (changes each minute)", "value": "4" }] },
       { "type": "toggle", "messageKey": "SHAKE", "label": "Shake to light and animate", "defaultValue": true },
-      { "type": "text", "defaultValue": "Battery saver moves only the digits that change. The face stays still while you sleep and below 20% battery." }
+      { "type": "text", "defaultValue": "Battery saver changes the minutes as Still does and plays the whole face only when you shake the watch. The face stays still while you sleep and below 20% battery." }
     ]
   },
   {
@@ -91,13 +91,16 @@ module.exports = [
     "items": [
       { "type": "heading", "defaultValue": "Weather" },
       { "type": "toggle", "messageKey": "UNITS", "label": "Fahrenheit", "defaultValue": false },
+      { "type": "select", "messageKey": "WX_SOURCE", "label": "Source", "defaultValue": "0",
+        "options": [ { "label": "Open-Meteo", "value": "0" }, { "label": "Same as the Weather app", "value": "1" } ],
+        "description": "Same as the Weather app: the temperature and sky from the weather provider set on your watch, such as Aura AEMET, for your first weather location. Open-Meteo adds the rest for that same place. If the provider has nothing for it, Open-Meteo is used with the location below." },
       { "type": "toggle", "messageKey": "USE_GPS", "label": "Use phone location", "defaultValue": true },
       { "type": "input", "messageKey": "SEARCH", "label": "Search a city",
         "attributes": { "placeholder": "e.g. Tokyo, Teruel", "autocomplete": "off" } },
       { "type": "input", "messageKey": "CITY", "label": "Selected", "attributes": { "placeholder": "none yet" } },
       { "type": "input", "messageKey": "LAT", "label": "Latitude", "attributes": { "placeholder": "40.4168", "type": "text" } },
       { "type": "input", "messageKey": "LON", "label": "Longitude", "attributes": { "placeholder": "-3.7038", "type": "text" } },
-      { "type": "text", "defaultValue": "Open-Meteo receives your location rounded to about 1 km, or the city you search for. Nothing else is sent." }
+      { "type": "text", "defaultValue": "Open-Meteo receives your location, the city you search for or your first Weather app location, rounded to about 1 km. Nothing else is sent to it." }
     ]
   },
   {

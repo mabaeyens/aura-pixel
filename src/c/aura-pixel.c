@@ -59,7 +59,7 @@ typedef struct {
 #define PKEY_CITY     3
 #define PKEY_EXTRA    4
 
-static Settings s_cfg = { .slot = { ROW_RAIN, ROW_WIND, ROW_UV }, .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1, .shake = 1, .light_from = 6 * 60, .dark_from = 23 * 60 };
+static Settings s_cfg = { .slot = { ROW_RAIN, ROW_WIND, ROW_UV }, .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_BOARD, .clockfx = FX_BOARD, .lines = 1, .shake = 1, .light_from = 6 * 60, .dark_from = 23 * 60 };
 static Weather s_wx;
 
 // Kept apart from Weather so that an update leaves the stored forecast readable.
@@ -169,9 +169,6 @@ static Layer *s_layer;
 static AppTimer *s_timer;
 static int s_frame = -1;          // -1 = at rest
 static char s_time[6], s_prev[6]; // for animating only the digits that changed
-static bool s_saver;              // this burst moves only the clock digits that changed
-// The burst frame for everything but the clock digits.
-static int scene_frame(void) { return s_saver ? -1 : s_frame; }
 static bool s_build_all;          // assemble every digit, not only changed ones
 
 // ---- Drawing primitives ------------------------------------------------------
@@ -216,7 +213,7 @@ static int hash(int a, int b) {
 // How far something still is from its resting place: `distance` until its turn
 // comes, `delay` frames into the burst, then easing to 0.
 static int slide(int distance, int delay) {
-  if (scene_frame() < 0) return 0;
+  if (s_frame < 0) return 0;
   int t = s_frame - delay;
   if (t < 0) t = 0;
   if (t >= SCROLL_FRAMES) return 0;
@@ -237,6 +234,14 @@ static void round_dot(GContext *ctx, int x, int y, int w, int h, uint32_t c) {
   fill(ctx, x, y + 1, w, h - 2, c);
 }
 
+// The first dot of a digit's top row takes the accent.
+static uint32_t dot_colour(int d, int row, int col, uint32_t colour) {
+  int r = 0, k = 0;
+  while (!BIG_DIGITS[d][r]) r++;
+  while (!(BIG_DIGITS[d][r] & (64 >> k))) k++;
+  return row == r && col == k ? accent() : colour;
+}
+
 // An airport board: every dot of a changing digit blinks at random until its turn
 // comes to settle on the new time, left digits a little before right ones.
 static void draw_board_digit(GContext *ctx, int d, int x, int y, int px, int py, int build, int seed, uint32_t colour) {
@@ -245,7 +250,7 @@ static void draw_board_digit(GContext *ctx, int d, int x, int y, int px, int py,
       int cell = seed * 100 + row * 7 + col;
       bool on = build < 5 + 2 * seed + hash(cell, 1) % 8 ? hash(cell, build + 2) % 2
                                                        : (BIG_DIGITS[d][row] & (64 >> col)) != 0;
-      if (on) round_dot(ctx, x + col * px, y + row * py, px - 1, py - 1, colour);
+      if (on) round_dot(ctx, x + col * px, y + row * py, px - 1, py - 1, dot_colour(d, row, col, colour));
     }
   }
 }
@@ -259,7 +264,7 @@ static void draw_dots(GContext *ctx, int d, int x, int y, int px, int py, int sh
     for (int col = 0; col < 7; col++) {
       int dot = x + col * px;
       if (!(BIG_DIGITS[d][row] & (64 >> col)) || dot < from || dot >= to) continue;
-      round_dot(ctx, dot, y + at * py, px - 1, py - 1, colour);
+      round_dot(ctx, dot, y + at * py, px - 1, py - 1, dot_colour(d, row, col, colour));
     }
   }
 }
@@ -305,14 +310,14 @@ static void draw_digit(GContext *ctx, int d, int old, int x, int y, int px, int 
         int left = t < 5 ? 5 - t : 0;
         dy = -(left * left) * (y + 11 * py) / 25;
       }
-      round_dot(ctx, x + col * px + dx, y + row * py + dy, px - 1, py - 1, colour);
+      round_dot(ctx, x + col * px + dx, y + row * py + dy, px - 1, py - 1, dot_colour(d, row, col, colour));
     }
   }
 }
 
 // The bar that uncovers the new time in the Wipe effect.
 static void draw_wipe_bar(GContext *ctx, int x, int w, int y, int h, uint32_t colour) {
-  if (clock_fx() != FX_WIPE || s_saver || s_frame < 0 || s_frame >= CLOCK_FRAMES) return;
+  if (clock_fx() != FX_WIPE || s_frame < 0 || s_frame >= CLOCK_FRAMES) return;
   int edge = s_frame * SCREEN_W / CLOCK_FRAMES + 2;
   if (edge >= x && edge < x + w) fill(ctx, edge, y, 3, h, colour);
 }
@@ -512,7 +517,7 @@ static void draw_weather_dots(GContext *ctx, int x0, int y0, int pitch, int code
   int cat = s_wx.fetched ? wx_category(code & ~NIGHT_BIT) : WX_CLOUD;
   Grid g;
   memset(g, 0, sizeof(g));
-  compose_art(g, cat, code & NIGHT_BIT, scene_frame() < 0 ? 0 : scene_frame());
+  compose_art(g, cat, code & NIGHT_BIT, s_frame < 0 ? 0 : s_frame);
   uint32_t ink[] = { 0, th->sun, th->moon, th->cloud, th->water,
                      th->water, 0xFFFFFF, 0x00AA00, 0xFF0000, 0xFFFF00, 0xAA5500 };
   for (int y = 0; y < ART_N; y++) {
@@ -653,6 +658,7 @@ static bool s_squeezed;   // a Quick View peek covers the bottom of the screen
 #define HEADER_H 23   // the date strip, its separator included
 #define FOOTER_Y 203  // the separator above the bottom row
 #define BOARD_FOOT 191   // the same on the departure board
+static int s_board_foot = BOARD_FOOT;   // lower when the departure board is tight
 
 static void rule_h(GContext *ctx, int x, int y, int w) {
   if (s_cfg.lines) fill(ctx, x, y, w, 1, theme()->rule);
@@ -839,7 +845,7 @@ static void draw_three(GContext *ctx, int w, int y, int k) {
     draw_row_icon(ctx, s_cfg.slot[i], x, ty + 1, 2, outlook_colour(s_cfg.slot[i], outlook(s_cfg.slot[i])));
     text(ctx, x + 19, ty, value, 2, theme()->fg);
     // from the line above to the screen's edge, in step with the hourly columns
-    if (i) rule_v(ctx, i * cw - 1, k == 3 ? BOARD_FOOT + 1 : FOOTER_Y + 1, 40);
+    if (i) rule_v(ctx, i * cw - 1, k == 3 ? s_board_foot + 1 : FOOTER_Y + 1, 40);
   }
 }
 
@@ -994,7 +1000,7 @@ static void draw_classic_layout(GContext *ctx, int w, int h, struct tm *t) {
     int ax = (84 - ART_N * pitch + 1) / 2, ay = split + 1 + (room - ART_N * pitch + 1) / 2;
     if ((code & NIGHT_BIT) && wx_category(code & ~NIGHT_BIT) == WX_CLEAR) {
       GRect art = GRect(ax - 2, ay - 2, ART_N * pitch + 4, ART_N * pitch + 4);
-      draw_sky_weather(ctx, sky, code, scene_frame() < 0 ? 0 : scene_frame(), &art, 1);
+      draw_sky_weather(ctx, sky, code, s_frame < 0 ? 0 : s_frame, &art, 1);
     }
     draw_weather_dots(ctx, ax, ay, pitch, code);
   } else {
@@ -1086,7 +1092,7 @@ static void draw_sun_path(GContext *ctx, int w) {
   Span span = sun_span(now);
   int temp = 0, code = 0;
   bool have = current_weather(&temp, &code);
-  int t = scene_frame() < 0 ? 0 : scene_frame();
+  int t = s_frame < 0 ? 0 : s_frame;
   const Theme *th = theme();
   // text on the sky is white, whatever the scheme's background
   uint32_t ink = s_light ? 0xFFFFFF : th->fg;
@@ -1285,14 +1291,27 @@ static void draw_board_layout(GContext *ctx, int w, int h, struct tm *t) {
   int clock_y = top + 5, split = clock_y + 11 * py + 4;
   int room = bottom - split - 1;
   int rows = 1 + s_cfg.hours;
-  if (rows > room / 26) rows = room / 26;
-  int rh = room / rows;
+  // Three hours and the bottom row do not fit at the usual spacing: the clock closes up, the
+  // timetable rows get lower and so does the bottom row.
+  bool tight = row && !s_squeezed && s_cfg.hours == 3 && room / 26 < rows;
+  if (rows > room / 26 && !tight) rows = room / 26;
+  int rh = room / rows, first = split + 1, drop = 0, value_y = 200;
+  s_board_foot = BOARD_FOOT;
+  if (tight) {
+    clock_y = top + 3;
+    split = clock_y + 11 * py + 2;
+    rh = 24;
+    first = split;
+    drop = 2;   // one clear pixel above and below the letters
+    s_board_foot = split + rows * rh;
+    value_y = s_board_foot + 1 + (h - s_board_foot - 1 - 21) / 2;
+  }
 
   char buf[8], label[8];
   for (int i = 0; i < rows; i++) {
     int temp = 0, code = 0;
     bool ok = i ? hour_at(i, &temp, &code) : current_weather(&temp, &code);
-    int y = split + 1 + i * rh, ty = y + (rh - 21) / 2;
+    int y = first + i * rh, ty = y + (tight ? drop : (rh - 21) / 2);
     int move = slide(w, 2 * i);
     if (i) {
       time_t when = time(NULL) + i * 3600;
@@ -1311,8 +1330,8 @@ static void draw_board_layout(GContext *ctx, int w, int h, struct tm *t) {
 
   rule_h(ctx, 0, split, w);
   if (row) {
-    rule_h(ctx, 0, BOARD_FOOT, w);
-    draw_row_value(ctx, w, 200, 3);
+    rule_h(ctx, 0, s_board_foot, w);
+    draw_row_value(ctx, w, value_y, 3);
   }
   if (s_cfg.date) draw_header(ctx, w, t);
   draw_clock(ctx, w, clock_y, 6, py);
@@ -1363,7 +1382,7 @@ static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
     fill(ctx, sky.origin.x, sky.origin.y, sky.size.w, sky.size.h, sky_colour(have, code));
     if (have && (code & NIGHT_BIT) && wx_category(code & ~NIGHT_BIT) == WX_CLEAR) {
       GRect art = GRect(16, mid - 15, 40, 31);
-      draw_sky_weather(ctx, sky, code, scene_frame() < 0 ? 0 : scene_frame(), &art, 1);
+      draw_sky_weather(ctx, sky, code, s_frame < 0 ? 0 : s_frame, &art, 1);
     }
   }
   if (have) draw_icon(ctx, 18, mid - 13, code, 3, s_cfg.station_sky && sky_is_coloured());
@@ -1448,18 +1467,13 @@ static void stop_animation(void) {
   s_timer = NULL;
   s_frame = -1;
   s_build_all = false;
-  s_saver = false;
 }
 
 static void frame_tick(void *data) {
   s_timer = NULL;
-  // A battery saver burst ends as soon as the digits have landed.
-  int end = !s_saver ? FRAMES : clock_fx() == FX_BOARD ? BOARD_FRAMES
-      : clock_fx() == FX_ASSEMBLE ? BUILD_FRAMES : CLOCK_FRAMES;
-  if (++s_frame >= end) {
+  if (++s_frame >= FRAMES) {
     s_frame = -1;
     s_build_all = false;
-    s_saver = false;
   } else {
     s_timer = app_timer_register(FRAME_MS, frame_tick, NULL);
   }
@@ -1467,14 +1481,16 @@ static void frame_tick(void *data) {
 }
 
 static void animate(bool build_all) {
-  if (!can_animate()) {
+  // Battery saver moves only for a shake, a new setting or the face opening; a new minute
+  // just redraws, as in Still.
+  if (can_animate() && s_cfg.animate == 2 && !build_all && s_timer) return;   // let a shake finish
+  if (!can_animate() || (s_cfg.animate == 2 && !build_all)) {
     stop_animation();
     layer_mark_dirty(s_layer);
     return;
   }
   if (s_timer) app_timer_cancel(s_timer);
   s_build_all = build_all;
-  s_saver = s_cfg.animate == 2 && !build_all;   // a shake or a new setting plays it all
   s_frame = 0;
   s_timer = app_timer_register(FRAME_MS, frame_tick, NULL);
   layer_mark_dirty(s_layer);
@@ -1696,6 +1712,9 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     set_city(!tuple_int(gps) && city && city->type == TUPLE_CSTRING ? city->value->cstring : "");
     persist_write_string(PKEY_CITY, s_city);
     settings = true;
+  } else if (city && city->type == TUPLE_CSTRING) {   // comes with the weather it names
+    set_city(city->value->cstring);
+    persist_write_string(PKEY_CITY, s_city);
   }
   if (settings) {
     sanitise();
@@ -1751,7 +1770,14 @@ static void window_load(Window *window) {
 static void window_unload(Window *window) { layer_destroy(s_layer); }
 
 static void init(void) {
-  if (persist_exists(PKEY_SETTINGS)) persist_read_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
+  if (persist_exists(PKEY_SETTINGS)) {
+    persist_read_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
+  } else {
+    // An update from a version whose settings were never saved keeps the face it had: a stored
+    // forecast tells it from a new install. Stored at once, so it is decided only one time.
+    if (persist_exists(PKEY_WEATHER)) { s_cfg.layout = LAYOUT_SUN; s_cfg.clockfx = FX_ASSEMBLE; }
+    persist_write_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
+  }
   if (persist_get_size(PKEY_WEATHER) == (int)sizeof(s_wx)) persist_read_data(PKEY_WEATHER, &s_wx, sizeof(s_wx));
   if (persist_get_size(PKEY_EXTRA) == (int)sizeof(s_extra)) persist_read_data(PKEY_EXTRA, &s_extra, sizeof(s_extra));
   if (persist_exists(PKEY_CITY)) persist_read_string(PKEY_CITY, s_city, sizeof(s_city));
