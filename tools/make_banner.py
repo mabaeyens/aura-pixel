@@ -72,7 +72,7 @@ def watch(shot, scale=0.86):
 def main():
     img = background().convert("RGBA")
     # Sun path and Classic, side by side
-    shots = [watch("emery_sun-path.png"), watch("emery_classic.png")]
+    shots = [watch("emery_board.png"), watch("emery_classic.png")]
     for body, x, y in zip(shots, (296, 502), (64, 40)):
         shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
         ImageDraw.Draw(shadow).rounded_rectangle(
