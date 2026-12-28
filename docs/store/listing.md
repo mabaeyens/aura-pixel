@@ -9,7 +9,7 @@ Aura Pixel
 A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weather art drawn dot by dot, and the next hours at a glance.
 
 - Five layouts: Sun path, Classic, Ramp, Departure board and Weather station
-- Light and dark modes, switching with sunrise and sunset or fixed, by the sun or between times you set
+- Light and dark modes: fixed, switching with sunrise and sunset, or between times you set
 - Six colour themes, including a Christmas one, and ten accent colours
 - Optional separator lines and bolder bead dots
 - Show one, two or three upcoming hours
