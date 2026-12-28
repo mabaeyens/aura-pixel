@@ -29,13 +29,17 @@ With the Aura scheme the sky in Classic and Sun path takes one colour for the we
 - **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
 - **Forecast hours:** 1, 2 or 3.
 - **Bottom row:** sunrise or sunset, steps, distance walked, battery, heart rate, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
-- **Steps, distance, battery and heart rate style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, or from 40 to 180 beats a minute. Distance shows in kilometres or miles as the watch is set, and its dots run to your step goal at 0.75 m a step.
+- **Bottom row style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, from 40 to 180 beats a minute, or through the day or night up to the next sunrise or sunset. Distance shows in kilometres or miles as the watch is set, and its dots run to your step goal at 0.75 m a step.
 
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.
 
 12 or 24 hour time follows the watch setting. The settings page folds into Look, Content, Motion, Weather and Credits, and only shows what applies to your current choices.
 
 The settings page has a live preview of the face with sample weather, which follows every option. Tap it to see the animation.
+
+## Quick View and the phone
+
+While a timeline Quick View peek covers the bottom of the screen, the face draws what fits above it: the bottom row or the hourly columns give way, and Classic and Departure board show fewer forecast hours. A red Bluetooth sign appears in the top right corner while the watch has no connection to the phone.
 
 ## Shake
 

@@ -57,7 +57,8 @@ module.exports = function clayCustom() {
       show(clayConfig.getItemByMessageKey('LIGHT_FROM'), +get('MODE') === 3);
       show(clayConfig.getItemByMessageKey('DARK_FROM'), +get('MODE') === 3);
       show(clayConfig.getItemById('NOTE_SUN'), sunPath && values);
-      show(clayConfig.getItemByMessageKey('ROW_STYLE'), values && !sunPath);
+      // the sunset row takes a style too, except where it is drawn another way
+      show(clayConfig.getItemByMessageKey('ROW_STYLE'), (values || (row === 1 && layout !== 6)) && !sunPath);
       show(clayConfig.getItemByMessageKey('STEP_GOAL'), (row === 2 || row === 5) && style === 1 && !sunPath);
       show(clayConfig.getItemByMessageKey('CLOCK_FX'), +get('ANIMATE') !== 0);
       ['SEARCH', 'CITY', 'LAT', 'LON'].forEach(function (key) {
@@ -677,35 +678,49 @@ module.exports = function clayCustom() {
     [0x1C, 0x36, 0x36, 0x1C, 0x08, 0x08]
   ];
 
+  var SUN_ICONS = [
+    [0x0204, 0x0884, 0x0704, 0x0F95, 0x0F8E, 0x1FC4],
+    [0x0204, 0x088E, 0x0715, 0x0F84, 0x0F84, 0x1FC4]
+  ];
+
   function drawRowValue(y, k) {
-    var th = theme(), id = S.row - ROW_STEPS, value = footerText()[1];
+    var sun = S.row === ROW_SUN, next = sun ? nextSun() : null;
+    var th = theme(), id = sun ? 0 : S.row - ROW_STEPS, value = footerText()[1];
     var ink = S.theme === THEME_MONO ? th.fg
+      : sun ? (light ? 0xFF5500 : 0xFFAA00)
       : S.row === ROW_HEART ? (light ? 0xAA0055 : 0xFF0055)
       : S.row === ROW_STEPS ? (light ? 0x00AA00 : 0x55FF55)
       : S.row === ROW_DISTANCE ? (light ? 0x5500AA : 0xAA55FF)
       : (light ? 0x0055AA : 0x55AAFF);
     var off = scrollOffset(), x = 4, iconY = y + div(7 * k - 6 * k, 2);
-    var word = S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'BPM' : S.row === ROW_DISTANCE ? 'KM' : '';
+    var word = S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'BPM' : S.row === ROW_DISTANCE ? 'KM' : next ? leftText() : '';
+    var cols = sun ? 13 : 7, ik = sun ? 2 : k;
+    if (sun) { iconY = y + div(7 * k - 6 * ik, 2); }
     if (S.rowStyle && S.row === ROW_DISTANCE) { value += word; }
     if (!S.rowStyle) {
-      x = div(W - (7 * k + 8 + textWidth(value, k) + (word ? 8 + textWidth(word, 2) : 0)), 2);
+      var need = cols * ik + 8 + textWidth(value, k);
+      if (word && need + 8 + textWidth(word, 2) > W - 4) { word = ''; }
+      x = div(W - (need + (word ? 8 + textWidth(word, 2) : 0)), 2);
     }
     for (var r = 0; r < 6; r++) {
-      for (var i = 0; i < 7; i++) {
-        if (ROW_ICONS[id][r] & (0x40 >> i)) { fill(x + off + i * k, iconY + r * k, k, k, ink); }
+      for (var i = 0; i < cols; i++) {
+        var on = sun ? SUN_ICONS[next && next.rising ? 1 : 0][r] & (0x1000 >> i) : ROW_ICONS[id][r] & (0x40 >> i);
+        if (on) { fill(x + off + i * ik, iconY + r * ik, ik, ik, ink); }
       }
     }
     if (!S.rowStyle) {
-      x += 7 * k + 8;
+      x += cols * ik + 8;
       text(x + off, y, value, k, th.fg);
       if (word) { text(x + off + textWidth(value, k) + 8, y + 7 * (k - 2), word, 2, th.dim); }
       return;
     }
     var n = parseInt(value, 10) || 0;
-    var share = S.row === ROW_STEPS ? div(n * 100, S.stepGoal) : S.row === ROW_HEART ? div((n - 40) * 100, 140)
+    var span = sunSpan(NOW);
+    var share = sun ? (span && span.to > span.from ? div((NOW - span.from) * 100, span.to - span.from) : 0)
+      : S.row === ROW_STEPS ? div(n * 100, S.stepGoal) : S.row === ROW_HEART ? div((n - 40) * 100, 140)
       : S.row === ROW_DISTANCE ? div(Math.round(parseFloat(value) * 1000) * 100, div(S.stepGoal * 3, 4)) : n;
     textRight(W - 4 + off, y, value, k, th.fg);
-    var from = x + 7 * k + 8, to = W - 4 - textWidth(value, k) - 8;
+    var from = x + cols * ik + 8, to = W - 4 - textWidth(value, k) - 8;
     var cells = div(to - from + 2, 7);
     var start = from + div(to - from - (cells * 7 - 2), 2);
     for (var c = 0; c < cells; c++) {
@@ -714,21 +729,8 @@ module.exports = function clayCustom() {
   }
 
   function drawFooter() {
-    if (S.row !== ROW_SUN) {
-      ruleH(0, FOOTER_Y, W);
-      drawRowValue(209, 2);
-      return;
-    }
-    var th = theme(), content = footerText(), label = content[0], value = content[1];
-    var rest = S.row === ROW_SUN && nextSun() ? leftText() : '';
-    var off = scrollOffset();
     ruleH(0, FOOTER_Y, W);
-    text(4 + off, 209, label, 2, th.dim);
-    textRight(W - 4 + off, 209, value, 2, th.fg);
-    var from = 4 + textWidth(label, 2), to = W - 4 - textWidth(value, 2);
-    var h = rest.indexOf('H');
-    if (h >= 0 && textWidth(rest, 2) > to - from - 8) { rest = rest.slice(0, h + 1); }
-    text(div(from + to - textWidth(rest, 2), 2) + off, 209, rest, 2, th.dim);
+    drawRowValue(209, 2);
   }
 
   // ---- The sky
@@ -1032,14 +1034,9 @@ module.exports = function clayCustom() {
       textRight(W - 4 + move, ty, degrees(w), 3, w ? tempColor(w.temp) : th.dim);
     }
     ruleH(0, split, W);
-    if (row && S.row !== ROW_SUN) {
+    if (row) {
       ruleH(0, BOARD_FOOT, W);
       drawRowValue(200, 3);
-    } else if (row) {
-      var content = footerText(), off = scrollOffset();
-      ruleH(0, BOARD_FOOT, W);
-      text(4 + off, 204, content[0], 2, th.dim);
-      textRight(W - 4 + off, 200, content[1], 3, th.fg);
     }
     if (S.date) { drawHeader(); }
     drawClock(clockY, 6, ph);

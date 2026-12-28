@@ -628,6 +628,8 @@ static Span sun_span(int32_t now) {
   return s;
 }
 
+static bool s_squeezed;   // a Quick View peek covers the bottom of the screen
+
 // ---- The frame: header, separators, footer -----------------------------------
 
 #define HEADER_H 23   // the date strip, its separator included
@@ -651,9 +653,10 @@ static void draw_header(GContext *ctx, int w, struct tm *t) {
   int off = scroll_offset(w);
   if (s_city[0]) {
     snprintf(date, sizeof(date), "%s %d", day, t->tm_mday);
-    int room = (w - 8 - text_width(date, 2) - 10 + 2) / 12;   // whole letters that fit
+    int icon = connection_service_peek_pebble_app_connection() ? 0 : 18;
+    int room = (w - 8 - text_width(date, 2) - 10 - icon + 2) / 12;   // whole letters that fit
     snprintf(right, sizeof(right), "%.*s", room < 0 ? 0 : room, s_city);
-    text_right(ctx, w - 4 - off, 4, right, 2, theme()->dim);
+    text_right(ctx, w - 4 - off - icon, 4, right, 2, theme()->dim);
   } else {
     snprintf(date, sizeof(date), "%s %d %s", day, t->tm_mday, mon);
   }
@@ -715,45 +718,66 @@ static const uint8_t ROW_ICONS[4][6] = {
   { 0x1C, 0x36, 0x36, 0x1C, 0x08, 0x08 },
 };
 
-// Steps, battery, heart rate or distance as an icon and value, centred, or as an icon, a
+// A sun on the horizon, then an arrow down for sunset or up for sunrise: 13 x 6.
+static const uint16_t SUN_ICONS[2][6] = {
+  { 0x0204, 0x0884, 0x0704, 0x0F95, 0x0F8E, 0x1FC4 },
+  { 0x0204, 0x088E, 0x0715, 0x0F84, 0x0F84, 0x1FC4 },
+};
+
+// Sunrise or sunset, steps, battery, heart rate or distance as an icon and value, centred, or as an icon, a
 // line of dots and the value. `y` and `k` place the value's text. The dots run
 // to 10,000 steps, a full battery, from 40 to 180 beats a minute, or the step goal at
 // 0.75 m a step.
 static void draw_row_value(GContext *ctx, int w, int y, int k) {
   const Theme *th = theme();
-  int id = s_cfg.row - ROW_STEPS;
-  char value[12];
+  bool sun = s_cfg.row == ROW_SUN, rising = false;
+  int id = sun ? 0 : s_cfg.row - ROW_STEPS;
+  char value[12], rest[12] = "";
   extra_value(value, sizeof(value));
+  int32_t when;
+  if (sun && next_sun(&when, &rising)) {
+    format_clock(when, value, sizeof(value));
+    left_text(rest, sizeof(rest));
+  }
   uint32_t ink = s_cfg.theme == THEME_MONO ? th->fg
+      : sun ? (s_light ? 0xFF5500 : 0xFFAA00)
       : s_cfg.row == ROW_HEART ? (s_light ? 0xAA0055 : 0xFF0055)
       : s_cfg.row == ROW_STEPS ? (s_light ? 0x00AA00 : 0x55FF55)
       : s_cfg.row == ROW_DISTANCE ? (s_light ? 0x5500AA : 0xAA55FF)
       : (s_light ? 0x0055AA : 0x55AAFF);
   int off = scroll_offset(w), x = 4, icon_y = y + (7 * k - 6 * k) / 2;
   const char *word = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "BPM"
-      : s_cfg.row == ROW_DISTANCE ? distance_unit() : "";
+      : s_cfg.row == ROW_DISTANCE ? distance_unit() : sun ? rest : "";
+  // the sun is wide, so it stays small under the board's larger digits
+  int cols = sun ? 13 : 7, ik = sun ? 2 : k;
+  if (sun) icon_y = y + (7 * k - 6 * ik) / 2;
   // the dotted row has no room for a separate word, so the unit joins the value
   if (s_cfg.row_style && s_cfg.row == ROW_DISTANCE) strncat(value, word, sizeof(value) - strlen(value) - 1);
   if (!s_cfg.row_style) {
-    x = (w - (7 * k + 8 + text_width(value, k) + (*word ? 8 + text_width(word, 2) : 0))) / 2;
+    int need = cols * ik + 8 + text_width(value, k);
+    if (*word && need + 8 + text_width(word, 2) > w - 4) word = "";   // no room for the time left
+    x = (w - (need + (*word ? 8 + text_width(word, 2) : 0))) / 2;
   }
   for (int r = 0; r < 6; r++) {
-    for (int i = 0; i < 7; i++) {
-      if (ROW_ICONS[id][r] & (0x40 >> i)) fill(ctx, x + off + i * k, icon_y + r * k, k, k, ink);
+    for (int i = 0; i < cols; i++) {
+      bool on = sun ? SUN_ICONS[rising][r] & (0x1000 >> i) : ROW_ICONS[id][r] & (0x40 >> i);
+      if (on) fill(ctx, x + off + i * ik, icon_y + r * ik, ik, ik, ink);
     }
   }
   if (!s_cfg.row_style) {
-    x += 7 * k + 8;
+    x += cols * ik + 8;
     text(ctx, x + off, y, value, k, th->fg);
     if (*word) text(ctx, x + off + text_width(value, k) + 8, y + 7 * (k - 2), word, 2, th->dim);
     return;
   }
-  int share = s_cfg.row == ROW_STEPS ? atoi(value) * 100 / s_cfg.step_goal
+  Span span = sun_span(time(NULL));
+  int share = sun ? (span.known && span.to > span.from ? (int)((int64_t)(time(NULL) - span.from) * 100 / (span.to - span.from)) : 0)
+      : s_cfg.row == ROW_STEPS ? atoi(value) * 100 / s_cfg.step_goal
       : s_cfg.row == ROW_HEART ? (atoi(value) - 40) * 100 / 140
       : s_cfg.row == ROW_DISTANCE ? (int)((int64_t)walked_metres() * 100 / (s_cfg.step_goal * 3 / 4))
       : atoi(value);
   text_right(ctx, w - 4 + off, y, value, k, th->fg);
-  int from = x + 7 * k + 8, to = w - 4 - text_width(value, k) - 8;
+  int from = x + cols * ik + 8, to = w - 4 - text_width(value, k) - 8;
   int cells = (to - from + 2) / 7;
   int start = from + (to - from - (cells * 7 - 2)) / 2;
   for (int i = 0; i < cells; i++) {
@@ -763,29 +787,8 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
 }
 
 static void draw_footer(GContext *ctx, int w) {
-  const Theme *th = theme();
-  if (s_cfg.row != ROW_SUN) {
-    rule_h(ctx, 0, FOOTER_Y, w);
-    draw_row_value(ctx, w, 209, 2);
-    return;
-  }
-  char value[12] = "--", rest[12] = "";
-  const char *label = "SUNSET";
-  int32_t when; bool rising;
-  if (next_sun(&when, &rising)) {
-    label = rising ? "SUNRISE" : "SUNSET";
-    format_clock(when, value, sizeof(value));
-    left_text(rest, sizeof(rest));
-  }
-  int off = scroll_offset(w);
   rule_h(ctx, 0, FOOTER_Y, w);
-  text(ctx, 4 + off, 209, label, 2, th->dim);
-  text_right(ctx, w - 4 + off, 209, value, 2, th->fg);
-  // the time left goes between them; hours only if that is all that fits
-  int from = 4 + text_width(label, 2), to = w - 4 - text_width(value, 2);
-  char *h = strchr(rest, 'H');
-  if (h && text_width(rest, 2) > to - from - 8) h[1] = '\0';
-  text(ctx, (from + to - text_width(rest, 2)) / 2 + off, 209, rest, 2, th->dim);
+  draw_row_value(ctx, w, 209, 2);
 }
 
 // ---- The sky -----------------------------------------------------------------
@@ -843,9 +846,9 @@ static void draw_sky_weather(GContext *ctx, GRect area, int code, int t, const G
 // The clock first, then the sky with its art beside now and the next hours.
 static void draw_classic_layout(GContext *ctx, int w, int h, struct tm *t) {
   const Theme *th = theme();
-  bool row = s_cfg.row != ROW_OFF;
+  bool row = s_cfg.row != ROW_OFF && !s_squeezed;
   int top = s_cfg.date ? HEADER_H : 0, bottom = row ? FOOTER_Y : h;
-  int py = s_cfg.date && row ? 7 : 8;
+  int py = s_squeezed || (s_cfg.date && row) ? 7 : 8;
   int clock_y = top + 5, split = clock_y + 11 * py + 4;
   int room = bottom - split - 1;
 
@@ -865,7 +868,7 @@ static void draw_classic_layout(GContext *ctx, int w, int h, struct tm *t) {
     text(ctx, (84 - text_width("--", 3)) / 2, split + 1 + (room - 21) / 2, "--", 3, 0xAAAAAA);
   }
 
-  int rows = 1 + (s_cfg.hours == 1 ? 1 : 2);
+  int rows = 1 + (s_cfg.hours == 1 || s_squeezed ? 1 : 2);
   int rh = room / rows;
   char buf[8], label[8];
   for (int i = 0; i < rows; i++) {
@@ -1061,8 +1064,8 @@ static void draw_columns(GContext *ctx, int w, int top, bool extra) {
 static void draw_sun_layout(GContext *ctx, int w, struct tm *t) {
   draw_sun_path(ctx, w);
   if (s_cfg.date) draw_header(ctx, w, t);
-  draw_columns(ctx, w, COLUMNS_Y, s_cfg.row >= ROW_STEPS);
-  draw_clock(ctx, w, 98, 6, 7);   // last, so flying pixels pass over the rest
+  if (!s_squeezed) draw_columns(ctx, w, COLUMNS_Y, s_cfg.row >= ROW_STEPS);
+  draw_clock(ctx, w, s_squeezed ? 99 : 98, 6, s_squeezed ? 6 : 7);   // last, so flying pixels pass over the rest
 }
 
 // ---- Ramp --------------------------------------------------------------------
@@ -1085,9 +1088,9 @@ static void draw_ramp_layout(GContext *ctx, int w, int h, struct tm *t) {
   // A few degrees of spread shouldn't look like a cliff.
   int span = hi - lo < 8 ? 8 : hi - lo;
 
-  bool row = s_cfg.row != ROW_OFF;
+  bool row = s_cfg.row != ROW_OFF && !s_squeezed;
   int top = s_cfg.date ? HEADER_H : 0, bottom = row ? FOOTER_Y : h;
-  int py = s_cfg.date ? 7 : 8;
+  int py = s_cfg.date || s_squeezed ? 7 : 8;
   int clock_y = top + 5, split = clock_y + 11 * py + 4;
   // Beads are the clock's 6 x 6 dot, so each row of a bar needs one more pixel.
   int step = s_cfg.beads ? 7 : 6;
@@ -1105,7 +1108,7 @@ static void draw_ramp_layout(GContext *ctx, int w, int h, struct tm *t) {
     rows -= slide(rows, 2 * i);
     int cells = n == 2 ? 8 : (cw - 6) / 6, bx = mid - cells * 3;
     // The top dots are the temperature itself; up to three rows below are 2 degrees colder each.
-    for (int r = 0; r < rows; r++) {
+    for (int r = 0; r < rows && !s_squeezed; r++) {
       int under = rows - 1 - r;
       uint32_t dot = !ok[i] ? th->rule : s_cfg.theme == THEME_MONO ? th->temp : ramp_color(celsius(temps[i]) - (under < 3 ? 2 * under : 6));
       if (ok[i] && !under) dot = temp_color(temps[i]);   // the same colour as the number
@@ -1130,9 +1133,9 @@ static void draw_ramp_layout(GContext *ctx, int w, int h, struct tm *t) {
 // The clock first, then now and the next hours as the rows of a timetable.
 static void draw_board_layout(GContext *ctx, int w, int h, struct tm *t) {
   const Theme *th = theme();
-  bool row = s_cfg.row != ROW_OFF;
+  bool row = s_cfg.row != ROW_OFF && !s_squeezed;
   int top = s_cfg.date ? HEADER_H : 0, bottom = row ? BOARD_FOOT : h;
-  int py = s_cfg.date ? 7 : 8;
+  int py = s_cfg.date || s_squeezed ? 7 : 8;
   int clock_y = top + 5, split = clock_y + 11 * py + 4;
   int room = bottom - split - 1;
   int rows = 1 + s_cfg.hours;
@@ -1161,21 +1164,9 @@ static void draw_board_layout(GContext *ctx, int w, int h, struct tm *t) {
   }
 
   rule_h(ctx, 0, split, w);
-  if (row && s_cfg.row != ROW_SUN) {
+  if (row) {
     rule_h(ctx, 0, BOARD_FOOT, w);
     draw_row_value(ctx, w, 200, 3);
-  } else if (row) {
-    char value[12] = "--";
-    const char *name = "SUNSET";
-    int32_t when; bool rising;
-    if (next_sun(&when, &rising)) {
-      name = rising ? "SUNRISE" : "SUNSET";
-      format_clock(when, value, sizeof(value));
-    }
-    int off = scroll_offset(w);
-    rule_h(ctx, 0, BOARD_FOOT, w);
-    text(ctx, 4 + off, 204, name, 2, th->dim);
-    text_right(ctx, w - 4 + off, 200, value, 3, th->fg);
   }
   if (s_cfg.date) draw_header(ctx, w, t);
   draw_clock(ctx, w, clock_y, 6, py);
@@ -1210,10 +1201,10 @@ static void draw_sun_bar(GContext *ctx, int w) {
 // Current weather on top, the clock, the hours in columns and the sun below.
 static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
   const Theme *th = theme();
-  bool row = s_cfg.row != ROW_OFF;
+  bool row = s_cfg.row != ROW_OFF && !s_squeezed;
   int top = s_cfg.date ? HEADER_H : 0;
-  int columns = row ? 153 : 178;
-  int py = row ? 7 : 8;
+  int columns = s_squeezed ? layer_get_unobstructed_bounds(s_layer).size.h : row ? 153 : 178;
+  int py = row || s_squeezed ? 7 : 8;
   int clock_y = columns - 11 * py - 3, split = clock_y - 5;
   int mid = (top + split) / 2;
 
@@ -1234,9 +1225,11 @@ static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
   text(ctx, 136 - text_width(buf, 5) / 2, mid - 17, buf, 5, have ? temp_color(temp) : th->dim);
   rule_h(ctx, 0, split, w);
 
-  draw_columns(ctx, w, columns, false);
-  if (s_cfg.row == ROW_SUN) draw_sun_bar(ctx, w);
-  else if (row) draw_footer(ctx, w);
+  if (!s_squeezed) {
+    draw_columns(ctx, w, columns, false);
+    if (s_cfg.row == ROW_SUN) draw_sun_bar(ctx, w);
+    else if (row) draw_footer(ctx, w);
+  }
   if (s_cfg.date) draw_header(ctx, w, t);
   draw_clock(ctx, w, clock_y, 6, py);
 }
@@ -1246,6 +1239,21 @@ static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
 // the light window may run past midnight
 static bool between(int now, int from, int to) {
   return from <= to ? now >= from && now < to : now >= from || now < to;
+}
+
+// The Bluetooth rune, shown while the phone is out of reach.
+static void draw_disconnected(GContext *ctx, int w) {
+  static const uint8_t RUNE[7] = { 0x04, 0x16, 0x0D, 0x06, 0x0D, 0x16, 0x04 };
+  const Theme *th = theme();
+  int k = s_cfg.date ? 2 : 1;   // without the date row it has only the corner
+  int x = w - 5 * k - (s_cfg.date ? 4 : 0), y = s_cfg.date ? 4 : 0;
+  uint32_t ink = s_cfg.theme == THEME_MONO ? th->fg : s_light ? 0xFF0000 : 0xFF5555;
+  fill(ctx, x - 1, y, 5 * k + 1, 7 * k, th->bg);
+  for (int r = 0; r < 7; r++) {
+    for (int i = 0; i < 5; i++) {
+      if (RUNE[r] & (16 >> i)) fill(ctx, x + i * k, y + r * k, k, k, ink);
+    }
+  }
 }
 
 static void face_update_proc(Layer *layer, GContext *ctx) {
@@ -1259,6 +1267,9 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
             (s_cfg.mode == MODE_TIMES && between(t.tm_hour * 60 + t.tm_min, s_cfg.light_from, s_cfg.dark_from));
 
   fill(ctx, 0, 0, w, h, theme()->bg);
+  int shown = layer_get_unobstructed_bounds(layer).size.h;
+  s_squeezed = shown < h;
+  h = shown;
   switch (s_cfg.layout) {
     case LAYOUT_SUN:  draw_sun_layout(ctx, w, &t); break;
     case LAYOUT_RAMP: draw_ramp_layout(ctx, w, h, &t); break;
@@ -1266,6 +1277,7 @@ static void face_update_proc(Layer *layer, GContext *ctx) {
     case LAYOUT_STATION: draw_station_layout(ctx, w, &t); break;
     default:          draw_classic_layout(ctx, w, h, &t); break;
   }
+  if (!connection_service_peek_pebble_app_connection()) draw_disconnected(ctx, w);
 }
 
 // ---- Animation ---------------------------------------------------------------
@@ -1432,6 +1444,10 @@ static void did_focus(bool in_focus) {
   layer_mark_dirty(s_layer);
 }
 
+static void connection_handler(bool connected) { layer_mark_dirty(s_layer); }
+static void peek_change(AnimationProgress progress, void *context) { layer_mark_dirty(s_layer); }
+static void peek_done(void *context) { layer_mark_dirty(s_layer); }
+
 static void battery_handler(BatteryChargeState state) {
   if (s_cfg.row == ROW_BATTERY) layer_mark_dirty(s_layer);
 }
@@ -1578,6 +1594,8 @@ static void init(void) {
 
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   battery_state_service_subscribe(battery_handler);
+  connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = connection_handler });
+  unobstructed_area_service_subscribe((UnobstructedAreaHandlers){ .change = peek_change, .did_change = peek_done }, NULL);
   app_focus_service_subscribe_handlers((AppFocusHandlers){ .will_focus = will_focus, .did_focus = did_focus });
   update_sensors();
   app_message_register_inbox_received(inbox_received_handler);
@@ -1591,6 +1609,8 @@ static void deinit(void) {
   if (s_timer) app_timer_cancel(s_timer);
   tick_timer_service_unsubscribe();
   battery_state_service_unsubscribe();
+  connection_service_unsubscribe();
+  unobstructed_area_service_unsubscribe();
   app_focus_service_unsubscribe();
   if (s_listening) accel_data_service_unsubscribe();
   window_destroy(s_window);
