@@ -16,6 +16,9 @@ var ACCENTS = [{ "label": "Scheme default", "value": "-1" }].concat(
 
 // The custom function in clay-custom.js folds the sections under their headings
 // and hides the settings that do nothing with the current choices.
+var READINGS = [{ "label": "Chance of rain", "value": "6" }, { "label": "UV index", "value": "7" }, { "label": "Air quality", "value": "8" },
+  { "label": "Wind", "value": "9" }, { "label": "Wind gusts", "value": "10" }];
+
 module.exports = [
   {
     "type": "section",
@@ -49,8 +52,19 @@ module.exports = [
           { "label": "Steps", "value": "2" },
           { "label": "Distance walked", "value": "5" },
           { "label": "Battery", "value": "3" },
-          { "label": "Heart rate", "value": "4" }
+          { "label": "Heart rate", "value": "4" },
+          { "label": "Chance of rain", "value": "6" },
+          { "label": "UV index", "value": "7" },
+          { "label": "Air quality", "value": "8" },
+          { "label": "Wind", "value": "9" },
+          { "label": "Wind gusts", "value": "10" },
+          { "label": "Three weather readings", "value": "11" }
         ] },
+      { "type": "select", "messageKey": "SLOT1", "label": "Left", "defaultValue": "6", "options": READINGS },
+      { "type": "select", "messageKey": "SLOT2", "label": "Middle", "defaultValue": "9", "options": READINGS },
+      { "type": "select", "messageKey": "SLOT3", "label": "Right", "defaultValue": "7", "options": READINGS },
+      { "type": "select", "messageKey": "WIND_UNIT", "label": "Wind in", "defaultValue": "0",
+        "options": [{ "label": "km/h", "value": "0" }, { "label": "mph", "value": "1" }, { "label": "m/s", "value": "2" }] },
       { "type": "text", "id": "NOTE_SUN", "defaultValue": "In Sun path this takes the place of the third forecast hour." },
       { "type": "select", "messageKey": "ROW_STYLE", "label": "Show it as", "defaultValue": "0",
         "options": [{ "label": "Icon and value", "value": "0" }, { "label": "Icon, dots and value", "value": "1" }] },
@@ -91,7 +105,7 @@ module.exports = [
     "items": [
       { "type": "heading", "defaultValue": "Credits" },
       { "type": "text", "defaultValue": "Inspired by Retro Face by Limmat Studios. An independent implementation with its own code, font and weather art, not affiliated with or endorsed by Limmat Studios." },
-      { "type": "text", "defaultValue": "Weather data by Open-Meteo.com (CC BY 4.0)." }
+      { "type": "text", "defaultValue": "Weather data by Open-Meteo.com (CC BY 4.0). Air quality from the Copernicus Atmosphere Monitoring Service (CAMS)." }
     ]
   },
   {

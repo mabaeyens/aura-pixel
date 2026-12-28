@@ -28,8 +28,10 @@ With the Aura scheme the sky in Classic and Sun path takes one colour for the we
 - **Animation:** Still redraws only on a new minute or new weather. Battery saver plays the clock effect on the digits that change and leaves the rest of the screen at rest, for about 1 second (2 with Airport board); a shake plays it all. Animated plays for about 2.5 seconds on each new minute and on a shake: the digits that change play the clock effect, the date row comes in from the left and the rows from the right, the forecast arrives one item at a time and the weather art moves.
 - **Clock effect:** Assemble (dots fly together), Drop (dots fall into place), Roll (the old digit rolls up and out), Wipe (a bar uncovers the new time), Airport board (each digit's dots blink at random until they settle on the time) or Mix (a different one each minute).
 - **Forecast hours:** 1, 2 or 3.
-- **Bottom row:** sunrise or sunset, steps, distance walked, battery, heart rate, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
-- **Bottom row style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, from 40 to 180 beats a minute, or through the day or night up to the next sunrise or sunset. Distance shows in kilometres or miles as the watch is set, and its dots run to your step goal at 0.75 m a step.
+- **Bottom row:** sunrise or sunset, steps, distance walked, battery, heart rate, chance of rain, UV index, air quality, wind, wind gusts, three of those weather readings side by side, or off, which gives the rest more room (a taller arc without the sun times in Sun path, taller bars in Ramp).
+- **Bottom row style:** an icon and the value, centred, or an icon, a line of dots and the value. The dots run to your daily step goal (10,000 unless you change it), a full battery, from 40 to 180 beats a minute, or through the day or night up to the next sunrise or sunset.
+- **Weather rows:** the chance of rain is the highest of this hour and the next two, UV is this hour's index, air quality is the European index, and wind and gusts are at 10 m, in km/h, mph or m/s. The symbol and dots take their colour from Aura's scales.
+- **Three weather readings:** any three of rain, UV, air quality, wind and gusts, each as a symbol and a value. In Sun path they take the place of the forecast hours. Distance shows in kilometres or miles as the watch is set, and its dots run to your step goal at 0.75 m a step.
 
 - **Weather:** Celsius or Fahrenheit, phone location or a city typed in the search box.
 
@@ -51,7 +53,7 @@ The face redraws once a minute when still. The animation stops while a notificat
 
 ## Privacy
 
-Weather comes from [Open-Meteo](https://open-meteo.com), which receives the coordinates of the phone or of the chosen city, rounded to two decimals (about 1 km). The city search sends the typed text to the Open-Meteo geocoder. Steps and heart rate stay on the watch. Needs Pebble mobile app 2.0.0 or newer.
+Weather comes from [Open-Meteo](https://open-meteo.com), which receives the coordinates of the phone or of the chosen city, rounded to two decimals (about 1 km), for the forecast and, if the bottom row shows it, the air quality. The city search sends the typed text to the Open-Meteo geocoder. Steps and heart rate stay on the watch. Needs Pebble mobile app 2.0.0 or newer.
 
 ## Design origin
 
@@ -71,4 +73,4 @@ pebble install --emulator emery
 
 ## Credits and licence
 
-Weather data by [Open-Meteo.com](https://open-meteo.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The code, font bitmaps and weather art are released under the [MIT licence](LICENSE).
+Weather data by [Open-Meteo.com](https://open-meteo.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Air quality from the Copernicus Atmosphere Monitoring Service (CAMS), through Open-Meteo. The code, font bitmaps and weather art are released under the [MIT licence](LICENSE).

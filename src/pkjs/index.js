@@ -13,6 +13,17 @@ var TEMP_BIAS = 100;
 var NIGHT_BIT = 0x80;
 var REFRESH_MS = 30 * 60 * 1000;
 var SENT_KEY = 'wx-sent';   // when the watch last acknowledged a forecast
+var AQI_KEY = 'aqi';        // the last air quality reading, with its place and time
+// The rows that need something beyond temperature and sky, as the watch and
+// config.js number them. ROW_THREE shows three of the others.
+var ROW_RAIN = 6, ROW_UV = 7, ROW_AQI = 8, ROW_WIND = 9, ROW_GUSTS = 10, ROW_THREE = 11;
+var SLOTS = [ROW_RAIN, ROW_WIND, ROW_UV];   // ROW_THREE's defaults
+var HOURLY_NAMES = {};
+HOURLY_NAMES[ROW_RAIN] = ['precipitation_probability', 'WX_RAIN'];
+HOURLY_NAMES[ROW_UV] = ['uv_index', 'WX_UV'];
+HOURLY_NAMES[ROW_WIND] = ['wind_speed_10m', 'WX_WIND'];
+HOURLY_NAMES[ROW_GUSTS] = ['wind_gusts_10m', 'WX_GUSTS'];
+var AQI_MS = 60 * 60 * 1000;   // the model is hourly, so there is nothing newer to ask for
 
 function settings() {
   try { return JSON.parse(localStorage.getItem('clay-settings')) || {}; }
@@ -31,51 +42,103 @@ function codeByte(code, isDay) {
   return (code | 0) | (isDay ? 0 : NIGHT_BIT);
 }
 
-function toMessage(d, fahrenheit) {
+// What the bottom row shows, so that nothing else is asked for or sent.
+function wanted() {
+  var s = settings(), row = +s.ROW;
+  if (row !== ROW_THREE) { return [row]; }
+  return SLOTS.map(function (fallback, i) { return +s['SLOT' + (i + 1)] || fallback; });
+}
+
+function toMessage(d, fahrenheit, rows, windUnit) {
   var now = d.current.time;
   var h = d.hourly;
   // First hourly entry: the hour that contains "now".
   var first = 0;
   while (first + 1 < h.time.length && h.time[first + 1] <= now) { first++; }
 
-  var hourly = [];
+  var hourly = [], extra = {};
   for (var i = 0; i < HOURLY; i++) {
     var k = Math.min(first + i, h.time.length - 1);
     var t = Math.round(h.temperature_2m[k]) + TEMP_BIAS;
     hourly.push(Math.max(0, Math.min(255, t)), codeByte(h.weather_code[k], h.is_day[k]));
+    rows.forEach(function (row) {
+      var names = HOURLY_NAMES[row];
+      if (!names) { return; }
+      var v = h[names[0]][k];
+      // 255 is the watch's "no reading"
+      (extra[names[1]] = extra[names[1]] || [])[i] = typeof v === 'number' ? Math.max(0, Math.min(254, Math.round(v))) : 255;
+    });
   }
 
-  return {
+  var message = {
     'WX_TEMP': Math.round(d.current.temperature_2m),
     'WX_CODE': codeByte(d.current.weather_code, d.current.is_day),
     'WX_HOURLY': hourly,
+    'WX_WIND_UNIT': windUnit,
     'WX_BASE': h.time[first],
     'WX_SUN': int32Bytes([d.daily.sunrise[0], d.daily.sunset[0], d.daily.sunrise[1], d.daily.sunset[1]]),
     'WX_UNIT': fahrenheit ? 1 : 0
   };
+  Object.keys(extra).forEach(function (key) { message[key] = extra[key]; });
+  return message;
+}
+
+function getJson(url, done, failed) {
+  var xhr = new XMLHttpRequest();
+  xhr.timeout = 15000;
+  xhr.onload = function () {
+    if (xhr.status < 200 || xhr.status >= 300) { console.log('weather: HTTP ' + xhr.status); failed(); return; }
+    var data;
+    try { data = JSON.parse(xhr.responseText); } catch (e) { console.log('weather: bad response'); failed(); return; }
+    done(data);
+  };
+  xhr.onerror = xhr.ontimeout = function () { console.log('weather: request failed'); failed(); };
+  xhr.open('GET', url);
+  xhr.send();
+}
+
+// The European air quality index, only when the face shows it, and at most hourly
+// for a place. `done` gets null when it is not wanted or not to be had.
+function airQuality(lat, lon, done) {
+  if (wanted().indexOf(ROW_AQI) < 0) { done(null); return; }
+  var place = lat + ',' + lon, last = null;
+  try { last = JSON.parse(localStorage.getItem(AQI_KEY)); } catch (e) {}
+  if (last && last.place === place && Date.now() - last.at >= 0 && Date.now() - last.at < AQI_MS) { done(last.value); return; }
+  getJson('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + lat + '&longitude=' + lon + '&current=european_aqi',
+    function (d) {
+      var value = d.current && d.current.european_aqi;
+      if (typeof value !== 'number') { done(null); return; }
+      value = Math.round(value);
+      localStorage.setItem(AQI_KEY, JSON.stringify({ place: place, at: Date.now(), value: value }));
+      done(value);
+    },
+    function () { done(null); });
 }
 
 function fetchWeather(lat, lon) {
   var fahrenheit = !!settings().UNITS;
-  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + Number(lat).toFixed(2) + '&longitude=' + Number(lon).toFixed(2) +
+  var rows = wanted(), windUnit = +settings().WIND_UNIT || 0;
+  var extra = rows.map(function (row) { return HOURLY_NAMES[row] ? ',' + HOURLY_NAMES[row][0] : ''; })
+    .filter(function (name, i, all) { return all.indexOf(name) === i; }).join('');
+  lat = Number(lat).toFixed(2);
+  lon = Number(lon).toFixed(2);
+  // one request for all the weather: nine hours of it, and two days of sun times
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
             '&current=temperature_2m,weather_code,is_day' +
-            '&hourly=temperature_2m,weather_code,is_day' +
+            '&hourly=temperature_2m,weather_code,is_day' + extra + '&forecast_hours=9' +
+            (windUnit === 1 ? '&wind_speed_unit=mph' : windUnit === 2 ? '&wind_speed_unit=ms' : '') +
             '&daily=sunrise,sunset&forecast_days=2&timeformat=unixtime&timezone=auto' +
             (fahrenheit ? '&temperature_unit=fahrenheit' : '');
-  var xhr = new XMLHttpRequest();
-  xhr.timeout = 15000;
-  // On any failure nothing is sent: the watch keeps its last forecast and ages it.
-  xhr.onload = function () {
-    if (xhr.status < 200 || xhr.status >= 300) { console.log('weather: HTTP ' + xhr.status); return; }
-    try {
-      Pebble.sendAppMessage(toMessage(JSON.parse(xhr.responseText), fahrenheit), function () {
+  getJson(url, function (d) {
+    var message;
+    try { message = toMessage(d, fahrenheit, rows, windUnit); } catch (e) { console.log('weather: bad response'); return; }
+    airQuality(lat, lon, function (aqi) {
+      if (aqi !== null) { message.WX_AQI = aqi; }
+      Pebble.sendAppMessage(message, function () {
         localStorage.setItem(SENT_KEY, String(Date.now()));
       });
-    } catch (e) { console.log('weather: bad response'); }
-  };
-  xhr.onerror = xhr.ontimeout = function () { console.log('weather: request failed'); };
-  xhr.open('GET', url);
-  xhr.send();
+    });
+  }, function () {});
 }
 
 function locateAndFetch() {

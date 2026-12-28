@@ -10,7 +10,7 @@
 
 // 2 and 4 were the Sky and Stack layouts; saved settings may still hold them.
 enum { LAYOUT_CLASSIC = 0, LAYOUT_SUN = 1, LAYOUT_RAMP = 3, LAYOUT_BOARD = 5, LAYOUT_STATION = 6 };
-enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART, ROW_DISTANCE };
+enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART, ROW_DISTANCE, ROW_RAIN, ROW_UV, ROW_AQI, ROW_WIND, ROW_GUSTS, ROW_THREE };
 enum { MODE_AUTO, MODE_LIGHT, MODE_DARK, MODE_TIMES };
 enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_BOARD };
 
@@ -34,6 +34,8 @@ typedef struct {
   uint8_t shake;        // 1 a shake lights the screen and plays the animation
   uint16_t light_from;  // MODE_TIMES, minutes after midnight
   uint16_t dark_from;
+  uint8_t wind_unit;    // 0 km/h, 1 mph, 2 m/s
+  uint8_t slot[3];      // the three readings of ROW_THREE, as ROW_ values
 } Settings;
 
 // ---- Weather -----------------------------------------------------------------
@@ -55,9 +57,24 @@ typedef struct {
 #define PKEY_SETTINGS 1
 #define PKEY_WEATHER  2
 #define PKEY_CITY     3
+#define PKEY_EXTRA    4
 
-static Settings s_cfg = { .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1, .shake = 1, .light_from = 6 * 60, .dark_from = 23 * 60 };
+static Settings s_cfg = { .slot = { ROW_RAIN, ROW_WIND, ROW_UV }, .animate = 1, .hours = 3, .row = ROW_SUN, .theme = 0, .accent = -1, .date = 1, .step_goal = 10000, .layout = LAYOUT_SUN, .clockfx = FX_ASSEMBLE, .lines = 1, .shake = 1, .light_from = 6 * 60, .dark_from = 23 * 60 };
 static Weather s_wx;
+
+// Kept apart from Weather so that an update leaves the stored forecast readable.
+typedef struct {
+  int32_t base;               // epoch of rain[0] and uv[0]
+  int32_t aqi_at;             // when the air quality arrived, 0 = never
+  int16_t aqi;                // European air quality index
+  uint8_t rain[HOURLY];       // chance of precipitation, percent
+  uint8_t uv[HOURLY];         // UV index
+  uint8_t wind[HOURLY];       // in the chosen unit; 255 in any of these = not sent
+  uint8_t gusts[HOURLY];
+  uint8_t wind_unit;          // the unit wind and gusts arrived in
+} Extra;
+
+static Extra s_extra;
 static char s_city[24];   // the picked city, empty when the phone's position is used
 
 // ---- Colour schemes ----------------------------------------------------------
@@ -634,6 +651,7 @@ static bool s_squeezed;   // a Quick View peek covers the bottom of the screen
 
 #define HEADER_H 23   // the date strip, its separator included
 #define FOOTER_Y 203  // the separator above the bottom row
+#define BOARD_FOOT 191   // the same on the departure board
 
 static void rule_h(GContext *ctx, int x, int y, int w) {
   if (s_cfg.lines) fill(ctx, x, y, w, 1, theme()->rule);
@@ -662,6 +680,55 @@ static void draw_header(GContext *ctx, int w, struct tm *t) {
   }
   text(ctx, 4 - off, 4, date, 2, theme()->fg);
   rule_h(ctx, 0, HEADER_H - 1, w);
+}
+
+// ---- Rain, UV and air quality ------------------------------------------------
+
+// The reading for a weather row, or -1 without a recent one. Rain is the highest
+// chance in this hour and the two after it.
+static int outlook(int row) {
+  time_t now = time(NULL);
+  if (row == ROW_AQI) return s_extra.aqi_at && now - s_extra.aqi_at < 3 * 3600 ? s_extra.aqi : -1;
+  int at = s_extra.base && now >= s_extra.base ? (int)((now - s_extra.base) / 3600) : HOURLY;
+  if (at >= HOURLY) return -1;
+  if ((row == ROW_WIND || row == ROW_GUSTS) && s_extra.wind_unit != s_cfg.wind_unit) return -1;
+  const uint8_t *hours = row == ROW_UV ? s_extra.uv : row == ROW_WIND ? s_extra.wind
+      : row == ROW_GUSTS ? s_extra.gusts : s_extra.rain;
+  if (hours[at] == 255) return -1;
+  int most = hours[at];
+  for (int i = at + 1; row == ROW_RAIN && i < HOURLY && i < at + 3; i++) {
+    if (hours[i] != 255 && hours[i] > most) most = hours[i];
+  }
+  return most;
+}
+
+static void outlook_text(int row, char *out, size_t size) {
+  int v = outlook(row);
+  if (v < 0) snprintf(out, size, "--");
+  else snprintf(out, size, row == ROW_RAIN ? "%d%%" : "%d", v);
+}
+
+// Aura's ramps: blue deepening with the chance of rain, the WHO bands for UV, the
+// European air quality bands with blue as best, and the Beaufort bands for wind.
+static uint32_t outlook_colour(int row, int v) {
+  if (s_cfg.theme == THEME_MONO) return theme()->fg;
+  if (v < 0) return theme()->dim;
+  if (row == ROW_RAIN) {
+    if (v < 20) return s_light ? 0x55AAFF : 0xAAFFFF;
+    if (v < 50) return s_light ? 0x0055AA : 0x55AAFF;
+    if (v < 80) return 0x0055FF;
+    return s_light ? 0x0000AA : 0x5555FF;
+  }
+  uint32_t yellow = s_light ? 0xFFAA00 : 0xFFFF00;
+  if (row == ROW_UV) {
+    return v < 3 ? 0x00AA00 : v < 6 ? yellow : v < 8 ? 0xFF5500 : v < 11 ? 0xFF0000 : 0xAA00FF;
+  }
+  if (row == ROW_AQI) {
+    return v < 20 ? 0x00AAFF : v < 40 ? 0x00AA00 : v < 60 ? yellow : v < 80 ? 0xFF0000 : v < 100 ? 0xAA0000 : 0xAA00FF;
+  }
+  int kmh = s_cfg.wind_unit == 1 ? v * 161 / 100 : s_cfg.wind_unit == 2 ? v * 36 / 10 : v;
+  return kmh < 12 ? (s_light ? 0x55AAAA : 0xAAFFFF) : kmh < 20 ? (s_light ? 0x00AA55 : 0x55FFAA) : kmh < 29 ? 0x00AA00
+      : kmh < 39 ? yellow : kmh < 50 ? 0xFF5500 : kmh < 62 ? 0xFF5555 : kmh < 89 ? 0xFF0000 : kmh < 118 ? 0xAA0055 : 0xAA00FF;
 }
 
 // Kilometres or miles, as the watch is set.
@@ -706,17 +773,52 @@ static void extra_value(char *out, size_t size) {
     case ROW_BATTERY:
       snprintf(out, size, "%d%%", battery_state_service_peek().charge_percent);
       break;
+    case ROW_RAIN:
+    case ROW_UV:
+    case ROW_AQI:
+    case ROW_WIND:
+    case ROW_GUSTS:
+      outlook_text(s_cfg.row, out, size);
+      break;
   }
 }
 
 // The bottom row of Classic and Ramp.
-// Shoe, battery, heart and map pin, 7 x 6 pixels, in the order of the ROW_ enum.
-static const uint8_t ROW_ICONS[4][6] = {
+// Shoe, battery, heart, map pin, drop, sun, leaf, wind and windsock, 7 x 6 pixels, in the order of the ROW_ enum.
+static const uint8_t ROW_ICONS[9][6] = {
   { 0x00, 0x60, 0x70, 0x7E, 0x7F, 0x7F },
   { 0x00, 0x7E, 0x43, 0x5B, 0x43, 0x7E },
   { 0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08 },
   { 0x1C, 0x36, 0x36, 0x1C, 0x08, 0x08 },
+  { 0x08, 0x08, 0x1C, 0x3E, 0x3E, 0x1C },
+  { 0x49, 0x1C, 0x7F, 0x1C, 0x49, 0x00 },
+  { 0x03, 0x0F, 0x1E, 0x3E, 0x2C, 0x40 },
+  { 0x0C, 0x02, 0x7C, 0x00, 0x7E, 0x01 },
+  { 0x70, 0x7C, 0x7F, 0x7C, 0x40, 0x40 },
 };
+
+static void draw_row_icon(GContext *ctx, int row, int x, int y, int k, uint32_t ink) {
+  for (int r = 0; r < 6; r++) {
+    for (int i = 0; i < 7; i++) {
+      if (ROW_ICONS[row - ROW_STEPS][r] & (0x40 >> i)) fill(ctx, x + i * k, y + r * k, k, k, ink);
+    }
+  }
+}
+
+// Three weather readings side by side, each a symbol and its value.
+static void draw_three(GContext *ctx, int w, int y, int k) {
+  int off = scroll_offset(w), cw = w / 3;
+  int ty = y + (7 * k - 14) / 2;   // always the small digits: three have to fit
+  for (int i = 0; i < 3; i++) {
+    char value[12];
+    outlook_text(s_cfg.slot[i], value, sizeof(value));
+    int x = i * cw + (cw - (14 + 5 + text_width(value, 2))) / 2 + off;
+    draw_row_icon(ctx, s_cfg.slot[i], x, ty + 1, 2, outlook_colour(s_cfg.slot[i], outlook(s_cfg.slot[i])));
+    text(ctx, x + 19, ty, value, 2, theme()->fg);
+    // from the line above to the screen's edge, in step with the hourly columns
+    if (i) rule_v(ctx, i * cw - 1, k == 3 ? BOARD_FOOT + 1 : FOOTER_Y + 1, 40);
+  }
+}
 
 // A sun on the horizon, then an arrow down for sunset or up for sunrise: 13 x 6.
 static const uint16_t SUN_ICONS[2][6] = {
@@ -730,6 +832,7 @@ static const uint16_t SUN_ICONS[2][6] = {
 // 0.75 m a step.
 static void draw_row_value(GContext *ctx, int w, int y, int k) {
   const Theme *th = theme();
+  if (s_cfg.row == ROW_THREE) { draw_three(ctx, w, y, k); return; }
   bool sun = s_cfg.row == ROW_SUN, rising = false;
   int id = sun ? 0 : s_cfg.row - ROW_STEPS;
   char value[12], rest[12] = "";
@@ -739,7 +842,9 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
     format_clock(when, value, sizeof(value));
     left_text(rest, sizeof(rest));
   }
+  bool sky = s_cfg.row >= ROW_RAIN;
   uint32_t ink = s_cfg.theme == THEME_MONO ? th->fg
+      : sky ? outlook_colour(s_cfg.row, outlook(s_cfg.row))
       : sun ? (s_light ? 0xFF5500 : 0xFFAA00)
       : s_cfg.row == ROW_HEART ? (s_light ? 0xAA0055 : 0xFF0055)
       : s_cfg.row == ROW_STEPS ? (s_light ? 0x00AA00 : 0x55FF55)
@@ -747,7 +852,10 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
       : (s_light ? 0x0055AA : 0x55AAFF);
   int off = scroll_offset(w), x = 4, icon_y = y + (7 * k - 6 * k) / 2;
   const char *word = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "BPM"
-      : s_cfg.row == ROW_DISTANCE ? distance_unit() : sun ? rest : "";
+      : s_cfg.row == ROW_DISTANCE ? distance_unit()
+      : s_cfg.row == ROW_RAIN ? "RAIN" : s_cfg.row == ROW_UV ? "UV" : s_cfg.row == ROW_AQI ? "AQI"
+      : s_cfg.row == ROW_WIND || s_cfg.row == ROW_GUSTS ? (s_cfg.wind_unit == 1 ? "MPH" : s_cfg.wind_unit == 2 ? "M/S" : "KM/H")
+      : sun ? rest : "";
   // the sun is wide, so it stays small under the board's larger digits
   int cols = sun ? 13 : 7, ik = sun ? 2 : k;
   if (sun) icon_y = y + (7 * k - 6 * ik) / 2;
@@ -775,6 +883,9 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
       : s_cfg.row == ROW_STEPS ? atoi(value) * 100 / s_cfg.step_goal
       : s_cfg.row == ROW_HEART ? (atoi(value) - 40) * 100 / 140
       : s_cfg.row == ROW_DISTANCE ? (int)((int64_t)walked_metres() * 100 / (s_cfg.step_goal * 3 / 4))
+      : s_cfg.row == ROW_UV ? atoi(value) * 100 / 11
+      // the dots end at a gale
+      : s_cfg.row == ROW_WIND || s_cfg.row == ROW_GUSTS ? atoi(value) * 100 / (s_cfg.wind_unit == 1 ? 55 : s_cfg.wind_unit == 2 ? 25 : 89)
       : atoi(value);
   text_right(ctx, w - 4 + off, y, value, k, th->fg);
   int from = x + cols * ik + 8, to = w - 4 - text_width(value, k) - 8;
@@ -1022,6 +1133,18 @@ static void draw_columns(GContext *ctx, int w, int top, bool extra) {
   char buf[12], label[8];
 
   rule_h(ctx, 0, top, w);
+  // Sun path has no bottom row: the three readings take the hours' place.
+  if (extra && s_cfg.row == ROW_THREE) {
+    for (int i = 0; i < 3; i++) {
+      int x = i * (w / 3), dy = slide(60, 2 * i);
+      if (i) rule_v(ctx, x - 1, top, 50);
+      outlook_text(s_cfg.slot[i], buf, sizeof(buf));
+      draw_row_icon(ctx, s_cfg.slot[i], x + (w / 3 - 21) / 2, top + 6 + dy, 3,
+                    outlook_colour(s_cfg.slot[i], outlook(s_cfg.slot[i])));
+      text(ctx, x + (w / 3 - text_width(buf, 3)) / 2, top + 27 + dy, buf, 3, theme()->fg);
+    }
+    return;
+  }
   if (n == 1) {
     // A single hour takes the whole width: label, large icon, large temperature.
     int temp = 0, code = 0;
@@ -1051,7 +1174,9 @@ static void draw_columns(GContext *ctx, int w, int top, bool extra) {
       number(buf, sizeof(buf), ok, temp);
     } else {
       const char *name = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "HEART"
-          : s_cfg.row == ROW_DISTANCE ? distance_unit() : "BATT";
+          : s_cfg.row == ROW_DISTANCE ? distance_unit()
+          : s_cfg.row == ROW_RAIN ? "RAIN" : s_cfg.row == ROW_UV ? "UV" : s_cfg.row == ROW_AQI ? "AQI"
+          : s_cfg.row == ROW_WIND ? "WIND" : s_cfg.row == ROW_GUSTS ? "GUST" : "BATT";
       text(ctx, x + (cw - text_width(name, 2)) / 2, top + 7 + dy, name, 2, th->dim);
       extra_value(buf, sizeof(buf));
     }
@@ -1128,7 +1253,6 @@ static void draw_ramp_layout(GContext *ctx, int w, int h, struct tm *t) {
 
 // ---- Departure board ---------------------------------------------------------
 
-#define BOARD_FOOT 191   // the separator above the board's bottom row
 
 // The clock first, then now and the next hours as the rows of a timetable.
 static void draw_board_layout(GContext *ctx, int w, int h, struct tm *t) {
@@ -1470,7 +1594,9 @@ static int parse_clock(const char *s, int fallback) {
 static void sanitise(void) {
   s_cfg.animate = clamp(s_cfg.animate, 0, 2);
   s_cfg.hours = clamp(s_cfg.hours, 1, 3);
-  s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_DISTANCE);
+  s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_THREE);
+  s_cfg.wind_unit = clamp(s_cfg.wind_unit, 0, 2);
+  for (int i = 0; i < 3; i++) s_cfg.slot[i] = clamp(s_cfg.slot[i], ROW_RAIN, ROW_GUSTS);
   if (s_cfg.theme == THEME_PAPER) { s_cfg.theme = 0; s_cfg.mode = MODE_LIGHT; }
   s_cfg.theme = clamp(s_cfg.theme, 0, (int)ARRAY_LENGTH(THEMES) - 1);
   s_cfg.mode = clamp(s_cfg.mode, MODE_AUTO, MODE_TIMES);
@@ -1530,6 +1656,10 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_STATION_SKY))) { s_cfg.station_sky = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_ROW_STYLE))) { s_cfg.row_style = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_WIND_UNIT))) { s_cfg.wind_unit = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_SLOT1)))     { s_cfg.slot[0]   = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_SLOT2)))     { s_cfg.slot[1]   = tuple_int(tp); settings = true; }
+  if ((tp = dict_find(iter, MESSAGE_KEY_SLOT3)))     { s_cfg.slot[2]   = tuple_int(tp); settings = true; }
   if ((tp = dict_find(iter, MESSAGE_KEY_STEP_GOAL))) {   // typed by hand, so keep it in range before it is stored
     int goal = tuple_int(tp);
     s_cfg.step_goal = goal > 0 ? clamp(goal, 1000, 60000) : 10000;
@@ -1562,6 +1692,21 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     if ((tp = dict_find(iter, MESSAGE_KEY_WX_UNIT))) s_wx.fahrenheit = tp->value->int32;
     s_wx.fetched = time(NULL);
     persist_write_data(PKEY_WEATHER, &s_wx, sizeof(s_wx));
+    const uint32_t KEYS[] = { MESSAGE_KEY_WX_RAIN, MESSAGE_KEY_WX_UV, MESSAGE_KEY_WX_WIND, MESSAGE_KEY_WX_GUSTS };
+    uint8_t *const INTO[] = { s_extra.rain, s_extra.uv, s_extra.wind, s_extra.gusts };
+    for (int i = 0; i < 4; i++) {
+      Tuple *hours = dict_find(iter, KEYS[i]);
+      if (hours && hours->length == HOURLY) memcpy(INTO[i], hours->value->data, HOURLY);
+      else memset(INTO[i], 255, HOURLY);
+    }
+    s_extra.base = s_wx.base;
+    Tuple *unit = dict_find(iter, MESSAGE_KEY_WX_WIND_UNIT);
+    if (unit) s_extra.wind_unit = unit->value->int32;
+    if ((tp = dict_find(iter, MESSAGE_KEY_WX_AQI))) {
+      s_extra.aqi = tp->value->int32;
+      s_extra.aqi_at = time(NULL);
+    }
+    persist_write_data(PKEY_EXTRA, &s_extra, sizeof(s_extra));
   }
 
   if (s_timer) layer_mark_dirty(s_layer);
@@ -1583,6 +1728,7 @@ static void window_unload(Window *window) { layer_destroy(s_layer); }
 static void init(void) {
   if (persist_exists(PKEY_SETTINGS)) persist_read_data(PKEY_SETTINGS, &s_cfg, sizeof(s_cfg));
   if (persist_get_size(PKEY_WEATHER) == (int)sizeof(s_wx)) persist_read_data(PKEY_WEATHER, &s_wx, sizeof(s_wx));
+  if (persist_get_size(PKEY_EXTRA) == (int)sizeof(s_extra)) persist_read_data(PKEY_EXTRA, &s_extra, sizeof(s_extra));
   if (persist_exists(PKEY_CITY)) persist_read_string(PKEY_CITY, s_city, sizeof(s_city));
   sanitise();
   set_time();

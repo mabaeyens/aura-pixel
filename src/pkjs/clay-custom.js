@@ -52,20 +52,26 @@ module.exports = function clayCustom() {
     function show(item, on) { if (item) { if (on) { item.show(); } else { item.hide(); } } }
     function sync() {
       var layout = +get('LAYOUT'), row = +get('ROW'), style = +get('ROW_STYLE');
-      var values = row >= 2, sunPath = layout === 1;   // steps, battery, heart or distance
+      var values = row >= 2, sunPath = layout === 1;   // every row but Off and the sun
       show(clayConfig.getItemByMessageKey('STATION_SKY'), layout === 6);
       show(clayConfig.getItemByMessageKey('LIGHT_FROM'), +get('MODE') === 3);
       show(clayConfig.getItemByMessageKey('DARK_FROM'), +get('MODE') === 3);
       show(clayConfig.getItemById('NOTE_SUN'), sunPath && values);
+      show(clayConfig.getItemByMessageKey('HOURS'), !(sunPath && row === 11));
+      clayConfig.getItemById('NOTE_SUN').set('In Sun path ' + (row === 11 ? 'the three readings take the place of the forecast hours.'
+                                                               : 'this takes the place of the third forecast hour.'));
+      var shown = row === 11 ? [1, 2, 3].map(function (i) { return +get('SLOT' + i); }) : [row];
+      [1, 2, 3].forEach(function (i) { show(clayConfig.getItemByMessageKey('SLOT' + i), row === 11); });
+      show(clayConfig.getItemByMessageKey('WIND_UNIT'), shown.indexOf(9) >= 0 || shown.indexOf(10) >= 0);
       // the sunset row takes a style too, except where it is drawn another way
-      show(clayConfig.getItemByMessageKey('ROW_STYLE'), (values || (row === 1 && layout !== 6)) && !sunPath);
+      show(clayConfig.getItemByMessageKey('ROW_STYLE'), (values || (row === 1 && layout !== 6)) && row !== 11 && !sunPath);
       show(clayConfig.getItemByMessageKey('STEP_GOAL'), (row === 2 || row === 5) && style === 1 && !sunPath);
       show(clayConfig.getItemByMessageKey('CLOCK_FX'), +get('ANIMATE') !== 0);
       ['SEARCH', 'CITY', 'LAT', 'LON'].forEach(function (key) {
         show(clayConfig.getItemByMessageKey(key), !get('USE_GPS'));
       });
     }
-    ['LAYOUT', 'ROW', 'ROW_STYLE', 'ANIMATE', 'USE_GPS', 'MODE'].forEach(function (key) {
+    ['LAYOUT', 'ROW', 'ROW_STYLE', 'ANIMATE', 'USE_GPS', 'MODE', 'SLOT1', 'SLOT2', 'SLOT3'].forEach(function (key) {
       var item = clayConfig.getItemByMessageKey(key);
       if (item) { item.on('change', sync); }
     });
@@ -185,7 +191,7 @@ module.exports = function clayCustom() {
   var FRAMES = 28, BUILD_FRAMES = 8, SCROLL_FRAMES = 10, CLOCK_FRAMES = 10, FRAME_MS = 90;
   var W = 200, H = 228, ICON_W = 12, ICON_H = 9;
   var LAYOUT_CLASSIC = 0, LAYOUT_SUN = 1, LAYOUT_RAMP = 3, LAYOUT_BOARD = 5, LAYOUT_STATION = 6;
-  var ROW_OFF = 0, ROW_SUN = 1, ROW_STEPS = 2, ROW_BATTERY = 3, ROW_HEART = 4, ROW_DISTANCE = 5;
+  var ROW_OFF = 0, ROW_SUN = 1, ROW_STEPS = 2, ROW_BATTERY = 3, ROW_HEART = 4, ROW_DISTANCE = 5, ROW_RAIN = 6, ROW_UV = 7, ROW_AQI = 8, ROW_WIND = 9, ROW_GUSTS = 10, ROW_THREE = 11;
   var FX_ASSEMBLE = 0, FX_DROP = 1, FX_ROLL = 2, FX_WIPE = 3, FX_MIX = 4, FX_BOARD = 5;
   var BOARD_FRAMES = 21;
 
@@ -652,8 +658,14 @@ module.exports = function clayCustom() {
     ruleH(0, HEADER_H - 1, W);
   }
 
-  function rowName() { return S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'HEART' : S.row === ROW_DISTANCE ? 'KM' : 'BATTERY'; }
+  function rowName() { return S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'HEART' : S.row === ROW_DISTANCE ? 'KM' : S.row === ROW_RAIN ? 'RAIN' : S.row === ROW_UV ? 'UV' : S.row === ROW_AQI ? 'AQI' : S.row === ROW_WIND ? 'WIND' : S.row === ROW_GUSTS ? 'GUST' : 'BATTERY'; }
+  // made-up readings for the preview
+  function readingValue(row) {
+    var wind = [12, 7, 3][S.windUnit], gusts = [31, 19, 9][S.windUnit];
+    return row === ROW_RAIN ? '40%' : row === ROW_UV ? '3' : row === ROW_AQI ? '32' : String(row === ROW_WIND ? wind : gusts);
+  }
   function extraValue() {
+    if (S.row >= ROW_RAIN) { return readingValue(S.row); }
     return S.row === ROW_STEPS ? '6482' : S.row === ROW_HEART ? '64' : S.row === ROW_BATTERY ? '70%' : S.row === ROW_DISTANCE ? '4.8' : '--';
   }
 
@@ -675,7 +687,12 @@ module.exports = function clayCustom() {
     [0x00, 0x60, 0x70, 0x7E, 0x7F, 0x7F],
     [0x00, 0x7E, 0x43, 0x5B, 0x43, 0x7E],
     [0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08],
-    [0x1C, 0x36, 0x36, 0x1C, 0x08, 0x08]
+    [0x1C, 0x36, 0x36, 0x1C, 0x08, 0x08],
+    [0x08, 0x08, 0x1C, 0x3E, 0x3E, 0x1C],
+    [0x49, 0x1C, 0x7F, 0x1C, 0x49, 0x00],
+    [0x03, 0x0F, 0x1E, 0x3E, 0x2C, 0x40],
+    [0x0C, 0x02, 0x7C, 0x00, 0x7E, 0x01],
+    [0x70, 0x7C, 0x7F, 0x7C, 0x40, 0x40]
   ];
 
   var SUN_ICONS = [
@@ -683,17 +700,56 @@ module.exports = function clayCustom() {
     [0x0204, 0x088E, 0x0715, 0x0F84, 0x0F84, 0x1FC4]
   ];
 
+  function drawRowIcon(row, x, y, k, ink) {
+    for (var r = 0; r < 6; r++) {
+      for (var i = 0; i < 7; i++) {
+        if (ROW_ICONS[row - ROW_STEPS][r] & (0x40 >> i)) { fill(x + i * k, y + r * k, k, k, ink); }
+      }
+    }
+  }
+
+  function drawThree(y, k) {
+    var off = scrollOffset(), cw = div(W, 3), ty = y + div(7 * k - 14, 2);
+    for (var i = 0; i < 3; i++) {
+      var row = S.slots[i], value = readingValue(row);
+      var x = i * cw + div(cw - (14 + 5 + textWidth(value, 2)), 2) + off;
+      drawRowIcon(row, x, ty + 1, 2, outlookColour(row, parseInt(value, 10)));
+      text(x + 19, ty, value, 2, theme().fg);
+      if (i) { ruleV(i * cw - 1, k === 3 ? BOARD_FOOT + 1 : FOOTER_Y + 1, k === 3 ? H - BOARD_FOOT - 1 : H - FOOTER_Y - 1); }
+    }
+  }
+
+  function outlookColour(row, v) {
+    if (S.theme === THEME_MONO) { return theme().fg; }
+    if (row === ROW_RAIN) {
+      if (v < 20) { return light ? 0x55AAFF : 0xAAFFFF; }
+      if (v < 50) { return light ? 0x0055AA : 0x55AAFF; }
+      if (v < 80) { return 0x0055FF; }
+      return light ? 0x0000AA : 0x5555FF;
+    }
+    var yellow = light ? 0xFFAA00 : 0xFFFF00;
+    if (row === ROW_UV) { return v < 3 ? 0x00AA00 : v < 6 ? yellow : v < 8 ? 0xFF5500 : v < 11 ? 0xFF0000 : 0xAA00FF; }
+    if (row === ROW_AQI) { return v < 20 ? 0x00AAFF : v < 40 ? 0x00AA00 : v < 60 ? yellow : v < 80 ? 0xFF0000 : v < 100 ? 0xAA0000 : 0xAA00FF; }
+    var kmh = S.windUnit === 1 ? div(v * 161, 100) : S.windUnit === 2 ? div(v * 36, 10) : v;
+    return kmh < 12 ? (light ? 0x55AAAA : 0xAAFFFF) : kmh < 20 ? (light ? 0x00AA55 : 0x55FFAA) : kmh < 29 ? 0x00AA00
+      : kmh < 39 ? yellow : kmh < 50 ? 0xFF5500 : kmh < 62 ? 0xFF5555 : kmh < 89 ? 0xFF0000 : kmh < 118 ? 0xAA0055 : 0xAA00FF;
+  }
+
   function drawRowValue(y, k) {
+    if (S.row === ROW_THREE) { drawThree(y, k); return; }
     var sun = S.row === ROW_SUN, next = sun ? nextSun() : null;
     var th = theme(), id = sun ? 0 : S.row - ROW_STEPS, value = footerText()[1];
     var ink = S.theme === THEME_MONO ? th.fg
+      : S.row >= ROW_RAIN ? outlookColour(S.row, parseInt(value, 10))
       : sun ? (light ? 0xFF5500 : 0xFFAA00)
       : S.row === ROW_HEART ? (light ? 0xAA0055 : 0xFF0055)
       : S.row === ROW_STEPS ? (light ? 0x00AA00 : 0x55FF55)
       : S.row === ROW_DISTANCE ? (light ? 0x5500AA : 0xAA55FF)
       : (light ? 0x0055AA : 0x55AAFF);
     var off = scrollOffset(), x = 4, iconY = y + div(7 * k - 6 * k, 2);
-    var word = S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'BPM' : S.row === ROW_DISTANCE ? 'KM' : next ? leftText() : '';
+    var word = S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'BPM' : S.row === ROW_DISTANCE ? 'KM'
+      : S.row === ROW_RAIN ? 'RAIN' : S.row === ROW_UV ? 'UV' : S.row === ROW_AQI ? 'AQI'
+      : S.row === ROW_WIND || S.row === ROW_GUSTS ? ['KM/H', 'MPH', 'M/S'][S.windUnit] : next ? leftText() : '';
     var cols = sun ? 13 : 7, ik = sun ? 2 : k;
     if (sun) { iconY = y + div(7 * k - 6 * ik, 2); }
     if (S.rowStyle && S.row === ROW_DISTANCE) { value += word; }
@@ -718,7 +774,8 @@ module.exports = function clayCustom() {
     var span = sunSpan(NOW);
     var share = sun ? (span && span.to > span.from ? div((NOW - span.from) * 100, span.to - span.from) : 0)
       : S.row === ROW_STEPS ? div(n * 100, S.stepGoal) : S.row === ROW_HEART ? div((n - 40) * 100, 140)
-      : S.row === ROW_DISTANCE ? div(Math.round(parseFloat(value) * 1000) * 100, div(S.stepGoal * 3, 4)) : n;
+      : S.row === ROW_DISTANCE ? div(Math.round(parseFloat(value) * 1000) * 100, div(S.stepGoal * 3, 4)) : S.row === ROW_UV ? div(n * 100, 11)
+      : S.row === ROW_WIND || S.row === ROW_GUSTS ? div(n * 100, [89, 55, 25][S.windUnit]) : n;
     textRight(W - 4 + off, y, value, k, th.fg);
     var from = x + cols * ik + 8, to = W - 4 - textWidth(value, k) - 8;
     var cells = div(to - from + 2, 7);
@@ -921,6 +978,15 @@ module.exports = function clayCustom() {
     var cw = div(W, n);
     var dy, buf, label;
     ruleH(0, top, W);
+    if (extra && S.row === ROW_THREE) {
+      for (var j = 0; j < 3; j++) {
+        var cx = j * div(W, 3), drop = slide(60, 2 * j), row = S.slots[j], v = readingValue(row);
+        if (j) { ruleV(cx - 1, top, 50); }
+        drawRowIcon(row, cx + div(div(W, 3) - 21, 2), top + 6 + drop, 3, outlookColour(row, parseInt(v, 10)));
+        text(cx + div(div(W, 3) - textWidth(v, 3), 2), top + 27 + drop, v, 3, theme().fg);
+      }
+      return;
+    }
     if (n === 1) {
       var one = hourAt(1);
       dy = slide(60, 0);
@@ -1171,7 +1237,7 @@ module.exports = function clayCustom() {
     function settings() {
       var gps = clayConfig.getItemByMessageKey('USE_GPS'), city = clayConfig.getItemByMessageKey('CITY');
       return { city: gps && !gps.get() && city ? plainName(String(city.get() || '')) : '',
-               lines: value('LINES', 1), stationSky: value('STATION_SKY', 0), rowStyle: value('ROW_STYLE', 0), stepGoal: value('STEP_GOAL', 0) > 0 ? Math.min(60000, Math.max(1000, value('STEP_GOAL', 0))) : 10000,
+               lines: value('LINES', 1), stationSky: value('STATION_SKY', 0), windUnit: value('WIND_UNIT', 0), slots: [value('SLOT1', 6) || 6, value('SLOT2', 9) || 9, value('SLOT3', 7) || 7], rowStyle: value('ROW_STYLE', 0), stepGoal: value('STEP_GOAL', 0) > 0 ? Math.min(60000, Math.max(1000, value('STEP_GOAL', 0))) : 10000,
                mode: value('MODE', 0), from: clock('LIGHT_FROM', 360), to: clock('DARK_FROM', 1380), animate: value('ANIMATE', 1), hours: value('HOURS', 3), row: value('ROW', 1),
                theme: value('THEME', 0), accent: value('ACCENT', -1),
                date: value('SHOW_DATE', 1), layout: value('LAYOUT', 1), beads: value('BEADS', 0),
@@ -1217,7 +1283,7 @@ module.exports = function clayCustom() {
     }
 
     canvas.onclick = play;
-    ['THEME', 'ACCENT', 'SHOW_DATE', 'MODE', 'LIGHT_FROM', 'DARK_FROM', 'LINES', 'STATION_SKY', 'ROW_STYLE', 'STEP_GOAL', 'BEADS', 'HOURS', 'ROW', 'UNITS', 'CITY', 'USE_GPS'].forEach(function (key) {
+    ['THEME', 'ACCENT', 'SHOW_DATE', 'MODE', 'LIGHT_FROM', 'DARK_FROM', 'LINES', 'STATION_SKY', 'ROW_STYLE', 'STEP_GOAL', 'BEADS', 'HOURS', 'ROW', 'UNITS', 'CITY', 'USE_GPS', 'SLOT1', 'SLOT2', 'SLOT3', 'WIND_UNIT'].forEach(function (key) {
       var item = clayConfig.getItemByMessageKey(key);
       if (item) { item.on('change', function () { stop(); paint(-1); }); }
     });

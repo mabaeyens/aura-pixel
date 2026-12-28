@@ -34,6 +34,16 @@
         "name": "Internet",
         "parameters": {
           "domains": [
+            "air-quality-api.open-meteo.com"
+          ]
+        },
+        "reason": "To show the air quality, when the bottom row is set to it",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
             "geocoding-api.open-meteo.com"
           ]
         },
@@ -87,7 +97,17 @@
       "CLOCK_FX",
       "SHAKE",
       "LIGHT_FROM",
-      "DARK_FROM"
+      "DARK_FROM",
+      "WX_RAIN",
+      "WX_UV",
+      "WX_AQI",
+      "SLOT1",
+      "SLOT2",
+      "SLOT3",
+      "WIND_UNIT",
+      "WX_WIND",
+      "WX_GUSTS",
+      "WX_WIND_UNIT"
     ],
     "resources": {
       "media": [
