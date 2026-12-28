@@ -10,7 +10,7 @@
 
 // 2 and 4 were the Sky and Stack layouts; saved settings may still hold them.
 enum { LAYOUT_CLASSIC = 0, LAYOUT_SUN = 1, LAYOUT_RAMP = 3, LAYOUT_BOARD = 5, LAYOUT_STATION = 6 };
-enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART };
+enum { ROW_OFF, ROW_SUN, ROW_STEPS, ROW_BATTERY, ROW_HEART, ROW_DISTANCE };
 enum { MODE_AUTO, MODE_LIGHT, MODE_DARK, MODE_TIMES };
 enum { FX_ASSEMBLE, FX_DROP, FX_ROLL, FX_WIPE, FX_MIX, FX_BOARD };
 
@@ -661,7 +661,24 @@ static void draw_header(GContext *ctx, int w, struct tm *t) {
   rule_h(ctx, 0, HEADER_H - 1, w);
 }
 
-// The value of the steps, heart or battery row.
+// Kilometres or miles, as the watch is set.
+static const char *distance_unit(void) {
+#if defined(PBL_HEALTH)
+  if (health_service_get_measurement_system_for_display(HealthMetricWalkedDistanceMeters)
+      == MeasurementSystemImperial) return "MI";
+#endif
+  return "KM";
+}
+
+static int walked_metres(void) {
+#if defined(PBL_HEALTH)
+  return (int)health_service_sum_today(HealthMetricWalkedDistanceMeters);
+#else
+  return 0;
+#endif
+}
+
+// The value of the steps, heart, distance or battery row.
 static void extra_value(char *out, size_t size) {
   snprintf(out, size, "--");
   switch (s_cfg.row) {
@@ -674,6 +691,14 @@ static void extra_value(char *out, size_t size) {
       if (hr > 0) snprintf(out, size, "%d", hr);
       break;
     }
+    case ROW_DISTANCE: {
+      // tenths, rounded down; past 100 the decimal goes
+      int metres = walked_metres();
+      int tenths = *distance_unit() == 'M' ? (int)((int64_t)metres * 10 / 1609) : metres / 100;
+      if (tenths < 1000) snprintf(out, size, "%d.%d", tenths / 10, tenths % 10);
+      else snprintf(out, size, "%d", tenths / 10);
+      break;
+    }
 #endif
     case ROW_BATTERY:
       snprintf(out, size, "%d%%", battery_state_service_peek().charge_percent);
@@ -682,16 +707,18 @@ static void extra_value(char *out, size_t size) {
 }
 
 // The bottom row of Classic and Ramp.
-// Shoe, battery and heart, 7 x 6 pixels, in the order of the ROW_ enum.
-static const uint8_t ROW_ICONS[3][6] = {
+// Shoe, battery, heart and map pin, 7 x 6 pixels, in the order of the ROW_ enum.
+static const uint8_t ROW_ICONS[4][6] = {
   { 0x00, 0x60, 0x70, 0x7E, 0x7F, 0x7F },
   { 0x00, 0x7E, 0x43, 0x5B, 0x43, 0x7E },
   { 0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08 },
+  { 0x1C, 0x36, 0x36, 0x1C, 0x08, 0x08 },
 };
 
-// Steps, battery or heart rate as an icon and value, centred, or as an icon, a
+// Steps, battery, heart rate or distance as an icon and value, centred, or as an icon, a
 // line of dots and the value. `y` and `k` place the value's text. The dots run
-// to 10,000 steps, a full battery, or from 40 to 180 beats a minute.
+// to 10,000 steps, a full battery, from 40 to 180 beats a minute, or the step goal at
+// 0.75 m a step.
 static void draw_row_value(GContext *ctx, int w, int y, int k) {
   const Theme *th = theme();
   int id = s_cfg.row - ROW_STEPS;
@@ -700,9 +727,13 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
   uint32_t ink = s_cfg.theme == THEME_MONO ? th->fg
       : s_cfg.row == ROW_HEART ? (s_light ? 0xAA0055 : 0xFF0055)
       : s_cfg.row == ROW_STEPS ? (s_light ? 0x00AA00 : 0x55FF55)
+      : s_cfg.row == ROW_DISTANCE ? (s_light ? 0x5500AA : 0xAA55FF)
       : (s_light ? 0x0055AA : 0x55AAFF);
   int off = scroll_offset(w), x = 4, icon_y = y + (7 * k - 6 * k) / 2;
-  const char *word = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "BPM" : "";
+  const char *word = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "BPM"
+      : s_cfg.row == ROW_DISTANCE ? distance_unit() : "";
+  // the dotted row has no room for a separate word, so the unit joins the value
+  if (s_cfg.row_style && s_cfg.row == ROW_DISTANCE) strncat(value, word, sizeof(value) - strlen(value) - 1);
   if (!s_cfg.row_style) {
     x = (w - (7 * k + 8 + text_width(value, k) + (*word ? 8 + text_width(word, 2) : 0))) / 2;
   }
@@ -718,7 +749,9 @@ static void draw_row_value(GContext *ctx, int w, int y, int k) {
     return;
   }
   int share = s_cfg.row == ROW_STEPS ? atoi(value) * 100 / s_cfg.step_goal
-      : s_cfg.row == ROW_HEART ? (atoi(value) - 40) * 100 / 140 : atoi(value);
+      : s_cfg.row == ROW_HEART ? (atoi(value) - 40) * 100 / 140
+      : s_cfg.row == ROW_DISTANCE ? (int)((int64_t)walked_metres() * 100 / (s_cfg.step_goal * 3 / 4))
+      : atoi(value);
   text_right(ctx, w - 4 + off, y, value, k, th->fg);
   int from = x + 7 * k + 8, to = w - 4 - text_width(value, k) - 8;
   int cells = (to - from + 2) / 7;
@@ -1014,7 +1047,8 @@ static void draw_columns(GContext *ctx, int w, int top, bool extra) {
       if (ok) draw_icon(ctx, x + cw - 26, top + 5 + dy, code, 2, false);
       number(buf, sizeof(buf), ok, temp);
     } else {
-      const char *name = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "HEART" : "BATT";
+      const char *name = s_cfg.row == ROW_STEPS ? "STEPS" : s_cfg.row == ROW_HEART ? "HEART"
+          : s_cfg.row == ROW_DISTANCE ? distance_unit() : "BATT";
       text(ctx, x + (cw - text_width(name, 2)) / 2, top + 7 + dy, name, 2, th->dim);
       extra_value(buf, sizeof(buf));
     }
@@ -1420,7 +1454,7 @@ static int parse_clock(const char *s, int fallback) {
 static void sanitise(void) {
   s_cfg.animate = clamp(s_cfg.animate, 0, 2);
   s_cfg.hours = clamp(s_cfg.hours, 1, 3);
-  s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_HEART);
+  s_cfg.row = clamp(s_cfg.row, ROW_OFF, ROW_DISTANCE);
   if (s_cfg.theme == THEME_PAPER) { s_cfg.theme = 0; s_cfg.mode = MODE_LIGHT; }
   s_cfg.theme = clamp(s_cfg.theme, 0, (int)ARRAY_LENGTH(THEMES) - 1);
   s_cfg.mode = clamp(s_cfg.mode, MODE_AUTO, MODE_TIMES);

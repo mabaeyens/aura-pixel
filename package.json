@@ -47,7 +47,7 @@
       },
       {
         "name": "Health",
-        "reason": "To show your steps or heart rate, and to rest while you sleep",
+        "reason": "To show your steps, distance or heart rate, and to rest while you sleep",
         "required": false
       }
     ],

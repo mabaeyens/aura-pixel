@@ -47,6 +47,7 @@ module.exports = [
           { "label": "Off", "value": "0" },
           { "label": "Sunrise / sunset", "value": "1" },
           { "label": "Steps", "value": "2" },
+          { "label": "Distance walked", "value": "5" },
           { "label": "Battery", "value": "3" },
           { "label": "Heart rate", "value": "4" }
         ] },
@@ -54,6 +55,7 @@ module.exports = [
       { "type": "select", "messageKey": "ROW_STYLE", "label": "Show it as", "defaultValue": "0",
         "options": [{ "label": "Icon and value", "value": "0" }, { "label": "Icon, dots and value", "value": "1" }] },
       { "type": "input", "messageKey": "STEP_GOAL", "label": "Daily step goal", "defaultValue": "10000",
+        "description": "Distance fills its dots at this goal, counting 0.75 m a step.",
         "attributes": { "type": "number", "placeholder": "10000" } }
     ]
   },

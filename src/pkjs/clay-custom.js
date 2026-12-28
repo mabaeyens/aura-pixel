@@ -52,13 +52,13 @@ module.exports = function clayCustom() {
     function show(item, on) { if (item) { if (on) { item.show(); } else { item.hide(); } } }
     function sync() {
       var layout = +get('LAYOUT'), row = +get('ROW'), style = +get('ROW_STYLE');
-      var values = row >= 2, sunPath = layout === 1;   // steps, battery or heart
+      var values = row >= 2, sunPath = layout === 1;   // steps, battery, heart or distance
       show(clayConfig.getItemByMessageKey('STATION_SKY'), layout === 6);
       show(clayConfig.getItemByMessageKey('LIGHT_FROM'), +get('MODE') === 3);
       show(clayConfig.getItemByMessageKey('DARK_FROM'), +get('MODE') === 3);
       show(clayConfig.getItemById('NOTE_SUN'), sunPath && values);
       show(clayConfig.getItemByMessageKey('ROW_STYLE'), values && !sunPath);
-      show(clayConfig.getItemByMessageKey('STEP_GOAL'), row === 2 && style === 1 && !sunPath);
+      show(clayConfig.getItemByMessageKey('STEP_GOAL'), (row === 2 || row === 5) && style === 1 && !sunPath);
       show(clayConfig.getItemByMessageKey('CLOCK_FX'), +get('ANIMATE') !== 0);
       ['SEARCH', 'CITY', 'LAT', 'LON'].forEach(function (key) {
         show(clayConfig.getItemByMessageKey(key), !get('USE_GPS'));
@@ -184,7 +184,7 @@ module.exports = function clayCustom() {
   var FRAMES = 28, BUILD_FRAMES = 8, SCROLL_FRAMES = 10, CLOCK_FRAMES = 10, FRAME_MS = 90;
   var W = 200, H = 228, ICON_W = 12, ICON_H = 9;
   var LAYOUT_CLASSIC = 0, LAYOUT_SUN = 1, LAYOUT_RAMP = 3, LAYOUT_BOARD = 5, LAYOUT_STATION = 6;
-  var ROW_OFF = 0, ROW_SUN = 1, ROW_STEPS = 2, ROW_BATTERY = 3, ROW_HEART = 4;
+  var ROW_OFF = 0, ROW_SUN = 1, ROW_STEPS = 2, ROW_BATTERY = 3, ROW_HEART = 4, ROW_DISTANCE = 5;
   var FX_ASSEMBLE = 0, FX_DROP = 1, FX_ROLL = 2, FX_WIPE = 3, FX_MIX = 4, FX_BOARD = 5;
   var BOARD_FRAMES = 21;
 
@@ -651,9 +651,9 @@ module.exports = function clayCustom() {
     ruleH(0, HEADER_H - 1, W);
   }
 
-  function rowName() { return S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'HEART' : 'BATTERY'; }
+  function rowName() { return S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'HEART' : S.row === ROW_DISTANCE ? 'KM' : 'BATTERY'; }
   function extraValue() {
-    return S.row === ROW_STEPS ? '6482' : S.row === ROW_HEART ? '64' : S.row === ROW_BATTERY ? '70%' : '--';
+    return S.row === ROW_STEPS ? '6482' : S.row === ROW_HEART ? '64' : S.row === ROW_BATTERY ? '70%' : S.row === ROW_DISTANCE ? '4.8' : '--';
   }
 
   function nextSun() {
@@ -673,7 +673,8 @@ module.exports = function clayCustom() {
   var ROW_ICONS = [
     [0x00, 0x60, 0x70, 0x7E, 0x7F, 0x7F],
     [0x00, 0x7E, 0x43, 0x5B, 0x43, 0x7E],
-    [0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08]
+    [0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08],
+    [0x1C, 0x36, 0x36, 0x1C, 0x08, 0x08]
   ];
 
   function drawRowValue(y, k) {
@@ -681,9 +682,11 @@ module.exports = function clayCustom() {
     var ink = S.theme === THEME_MONO ? th.fg
       : S.row === ROW_HEART ? (light ? 0xAA0055 : 0xFF0055)
       : S.row === ROW_STEPS ? (light ? 0x00AA00 : 0x55FF55)
+      : S.row === ROW_DISTANCE ? (light ? 0x5500AA : 0xAA55FF)
       : (light ? 0x0055AA : 0x55AAFF);
     var off = scrollOffset(), x = 4, iconY = y + div(7 * k - 6 * k, 2);
-    var word = S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'BPM' : '';
+    var word = S.row === ROW_STEPS ? 'STEPS' : S.row === ROW_HEART ? 'BPM' : S.row === ROW_DISTANCE ? 'KM' : '';
+    if (S.rowStyle && S.row === ROW_DISTANCE) { value += word; }
     if (!S.rowStyle) {
       x = div(W - (7 * k + 8 + textWidth(value, k) + (word ? 8 + textWidth(word, 2) : 0)), 2);
     }
@@ -699,7 +702,8 @@ module.exports = function clayCustom() {
       return;
     }
     var n = parseInt(value, 10) || 0;
-    var share = S.row === ROW_STEPS ? div(n * 100, S.stepGoal) : S.row === ROW_HEART ? div((n - 40) * 100, 140) : n;
+    var share = S.row === ROW_STEPS ? div(n * 100, S.stepGoal) : S.row === ROW_HEART ? div((n - 40) * 100, 140)
+      : S.row === ROW_DISTANCE ? div(Math.round(parseFloat(value) * 1000) * 100, div(S.stepGoal * 3, 4)) : n;
     textRight(W - 4 + off, y, value, k, th.fg);
     var from = x + 7 * k + 8, to = W - 4 - textWidth(value, k) - 8;
     var cells = div(to - from + 2, 7);
