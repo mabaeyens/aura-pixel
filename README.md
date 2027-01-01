@@ -4,21 +4,21 @@ A pixel-type weather watchface for Pebble Time 2: a dot-matrix clock on a face l
 
 **[Get it on the Pebble appstore](https://apps.repebble.com/4c4b07c8567d44b5b10c822f)**
 
-![Sun path layout](docs/store/emery_sun-path.png) ![Classic layout](docs/store/emery_classic.png) ![Weather station layout](docs/store/emery_station.png) ![Departure board layout](docs/store/emery_board.png) ![Ramp layout](docs/store/emery_ramp.png)
+![Departure board layout](docs/store/emery_board.png) ![Classic layout](docs/store/emery_classic.png) ![Sun path layout](docs/store/emery_sun-path.png) ![Weather station layout](docs/store/emery_station.png) ![Ramp layout](docs/store/emery_ramp.png)
 
 ## Layouts
 
+- **Departure board:** the clock, then now and the next hours as the rows of a timetable.
 - **Classic:** the clock, then pixel weather art on a sky colour beside now and the next hours, and one optional bottom row.
 - **Sun path:** the sun (or the moon) crosses an arc from sunrise to sunset over the sky, then the clock and up to three forecast columns.
-- **Ramp:** the clock first, then now and the next hours as bars whose height and colour follow the temperature.
-- **Departure board:** the clock, then now and the next hours as the rows of a timetable.
 - **Weather station:** the current weather, the clock, the next hours in columns and the bottom row.
+- **Ramp:** the clock first, then now and the next hours as bars whose height and colour follow the temperature.
 
 With the Aura scheme the sky in Classic and Sun path takes one colour for the weather and the hour, with stars, rain or snow. The date row shows the city the weather is for, from your settings or from the Weather app; with phone location it shows the month instead.
 
 ## Settings
 
-- **Layout:** Departure board (the default), Sun path, Classic, Ramp or Weather station.
+- **Layout:** Departure board (the default), Classic, Sun path, Weather station or Ramp.
 - **Mode:** automatic (dark after sunset), always light or always dark.
 - **Separator lines:** shown, or hidden.
 - **Weather station icon:** plain, or on the sky colour as in Classic (other schemes use their panel colour). Off by default.

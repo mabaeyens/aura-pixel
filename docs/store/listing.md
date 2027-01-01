@@ -8,7 +8,7 @@ Aura Pixel
 
 A colourful pixel weather watchface for Pebble Time 2: big dot-matrix time, weather art drawn dot by dot, and the next hours at a glance.
 
-- Five layouts: Sun path, Classic, Ramp, Departure board and Weather station
+- Five layouts: Departure board, Classic, Sun path, Weather station and Ramp
 - Light and dark modes: fixed, switching with sunrise and sunset, or between times you set
 - Six colour themes, including a Christmas one, and ten accent colours
 - Optional separator lines and bolder bead dots
@@ -54,5 +54,5 @@ Steps, battery and heart rate rows can be shown as a centred value or as icon, d
 ## Files
 
 - Banner (720 x 320): banner.png
-- Screenshots (up to 5): emery_sun-path.gif, emery_classic.gif, emery_station.gif, emery_board.gif, emery_ramp.gif
+- Screenshots (up to 5): emery_board.gif, emery_classic.gif, emery_sun-path.gif, emery_station.gif, emery_ramp.gif
 - Binary: ../../build/aura-pixel.pbw
