@@ -28,6 +28,7 @@
 
 ## Pending
 
+- Real-watch check of 1.7.2: the Weather station sunrise and sunset row in both styles. Also confirm the live listing shows 1.7.2 and the new station GIF.
 - Real-watch check of 1.6.0: air quality permission, settings page, disconnect sign, Quick View, set times, distance in kilometres.
 - Store screenshots: none shows the three weather readings yet (the listing already holds five).
 - Real-watch check of 1.4.0: light mode colours, Departure board and Weather station, separator lines, sky colours, row styles, digit legibility and small text.
@@ -38,6 +39,7 @@
 
 ## Notes
 
+- `pebble publish` has no `--vnc`: publish with `--no-gif-all-platforms --screenshots docs/store/emery_*.gif --replace-screenshots` (five files, in listing order) to keep the emulator window closed.
 - Five layouts, all read as one device screen. A four large rows layout, an all-dots version of it and a whole-screen dot matrix were drawn and turned down. Unlit dots are never shown dimmed.
 - `pebble publish --pbw build/aura-pixel.pbw --non-interactive --is-published` adds a release to the listing. It needs a new version number each time. `pebble app-update --description` changes the description (pebble-tool 5.5.0 and later); the banner is dashboard only.
 - The settings preview (`src/pkjs/clay-custom.js`) is a JavaScript copy of the drawing code in `src/c/aura-pixel.c`. Change both together.
