@@ -1339,31 +1339,7 @@ static void draw_board_layout(GContext *ctx, int w, int h, struct tm *t) {
 
 // ---- Weather station ---------------------------------------------------------
 
-// The day's or night's progress as a line of dots between its two sun times.
-static void draw_sun_bar(GContext *ctx, int w) {
-  const Theme *th = theme();
-  int32_t now = time(NULL);
-  Span span = sun_span(now);
-  char from[8] = "--", to[8] = "--";
-  int share = 0;
-  if (span.known) {
-    format_clock(span.from, from, sizeof(from));
-    format_clock(span.to, to, sizeof(to));
-    if (span.to > span.from) share = (int)((int64_t)(now - span.from) * 100 / (span.to - span.from));
-  }
-  rule_h(ctx, 0, FOOTER_Y, w);
-  text(ctx, 4, 209, from, 2, th->fg);
-  text_right(ctx, w - 4, 209, to, 2, th->fg);
-  int a = 12 + text_width(from, 2), b = w - 12 - text_width(to, 2);
-  int cells = (b - a + 2) / 7, x = a + (b - a + 2 - cells * 7) / 2;
-  uint32_t lit = span.night ? th->moon : th->sun;
-  if (s_light) lit = s_cfg.theme == THEME_MONO ? 0x000000 : span.night ? 0x5500AA : 0xFF5500;   // yellow is lost on white
-  for (int i = 0; i < cells; i++) {
-    round_dot(ctx, x + i * 7, 213, 5, 5, i * 100 < share * cells ? lit : s_light ? 0xAAAAAA : th->rule);
-  }
-}
-
-// Current weather on top, the clock, the hours in columns and the sun below.
+// Current weather on top, the clock, the hours in columns and the bottom row.
 static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
   const Theme *th = theme();
   bool row = s_cfg.row != ROW_OFF && !s_squeezed;
@@ -1392,8 +1368,7 @@ static void draw_station_layout(GContext *ctx, int w, struct tm *t) {
 
   if (!s_squeezed) {
     draw_columns(ctx, w, columns, false);
-    if (s_cfg.row == ROW_SUN) draw_sun_bar(ctx, w);
-    else if (row) draw_footer(ctx, w);
+    if (row) draw_footer(ctx, w);
   }
   if (s_cfg.date) draw_header(ctx, w, t);
   draw_clock(ctx, w, clock_y, 6, py);

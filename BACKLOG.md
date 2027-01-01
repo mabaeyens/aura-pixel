@@ -2,6 +2,7 @@
 
 ## Done
 
+- [2027-01-01] Published 1.7.2: the Weather station sunrise and sunset row shows the icon, time and time left, with the dots as a style.
 - [2026-12-28] Published 1.7.1: a picked city is kept, with its name on the date row, when the source is Same as the Weather app.
 - [2026-12-28] Published 1.7.0: clearer digits with an accent dot, three hours on the Departure board (now the default with the Airport board effect), battery saver animates only on shake, Same as the Weather app, new store GIFs and banner. The banner needs uploading on the dashboard.
 - [2026-12-28] Published 1.6.0: distance, rain, UV, air quality, wind (arrow for direction) and gust rows, three weather readings side by side, Timeline Quick View, a disconnect sign, a sunset symbol and light between set times. Live description updated.

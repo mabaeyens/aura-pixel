@@ -63,8 +63,8 @@ module.exports = function clayCustom() {
       var shown = row === 11 ? [1, 2, 3].map(function (i) { return +get('SLOT' + i); }) : [row];
       [1, 2, 3].forEach(function (i) { show(clayConfig.getItemByMessageKey('SLOT' + i), row === 11); });
       show(clayConfig.getItemByMessageKey('WIND_UNIT'), shown.indexOf(9) >= 0 || shown.indexOf(10) >= 0);
-      // the sunset row takes a style too, except where it is drawn another way
-      show(clayConfig.getItemByMessageKey('ROW_STYLE'), (values || (row === 1 && layout !== 6)) && row !== 11 && !sunPath);
+      // the sunset row takes a style too, except in Sun path
+      show(clayConfig.getItemByMessageKey('ROW_STYLE'), (values || row === 1) && row !== 11 && !sunPath);
       show(clayConfig.getItemByMessageKey('STEP_GOAL'), (row === 2 || row === 5) && style === 1 && !sunPath);
       show(clayConfig.getItemByMessageKey('CLOCK_FX'), +get('ANIMATE') !== 0);
       ['SEARCH', 'CITY', 'LAT', 'LON'].forEach(function (key) {
@@ -1134,20 +1134,6 @@ module.exports = function clayCustom() {
 
   // ---- Weather station
 
-  function drawSunBar() {
-    var th = theme(), span = sunSpan();
-    var from = span ? formatClock(span.from) : '--', to = span ? formatClock(span.to) : '--';
-    var share = span && span.to > span.from ? div((NOW - span.from) * 100, span.to - span.from) : 0;
-    ruleH(0, FOOTER_Y, W);
-    text(4, 209, from, 2, th.fg);
-    textRight(W - 4, 209, to, 2, th.fg);
-    var a = 12 + textWidth(from, 2), b = W - 12 - textWidth(to, 2);
-    var cells = div(b - a + 2, 7), x = a + div(b - a + 2 - cells * 7, 2);
-    var night = !!(span && span.night);
-    var lit = light ? (S.theme === THEME_MONO ? 0x000000 : night ? 0x5500AA : 0xFF5500) : night ? th.moon : th.sun;
-    for (var i = 0; i < cells; i++) { roundDot(x + i * 7, 213, 5, 5, i * 100 < share * cells ? lit : light ? 0xAAAAAA : th.rule); }
-  }
-
   function drawStation() {
     var th = theme(), row = S.row !== ROW_OFF;
     var top = S.date ? HEADER_H : 0;
@@ -1168,8 +1154,7 @@ module.exports = function clayCustom() {
     text(136 - div(textWidth(buf, 5), 2), mid - 17, buf, 5, now ? tempColor(now.temp) : th.dim);
     ruleH(0, split, W);
     drawColumns(columns, false);
-    if (S.row === ROW_SUN) { drawSunBar(); }
-    else if (row) { drawFooter(); }
+    if (row) { drawFooter(); }
     if (S.date) { drawHeader(); }
     drawClock(clockY, 6, ph);
   }

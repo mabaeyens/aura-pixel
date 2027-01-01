@@ -27,6 +27,10 @@ Free, with no ads and no accounts.
 
 Inspired by Retro Face by Limmat Studios.
 
+## Release notes (1.7.2)
+
+With Weather station, the bottom row set to Sunrise / sunset now shows the icon, the time and the time left, like the other layouts. For the line of dots, pick Icon, dots and value under Show it as.
+
 ## Release notes (1.7.1)
 
 With the weather source set to Same as the Weather app, a city you pick is no longer ignored when your first Weather app location is your current position: the weather is for that city and its name stays on the date row.

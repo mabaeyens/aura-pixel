@@ -12,7 +12,7 @@ A pixel-type weather watchface for Pebble Time 2: a dot-matrix clock on a face l
 - **Sun path:** the sun (or the moon) crosses an arc from sunrise to sunset over the sky, then the clock and up to three forecast columns.
 - **Ramp:** the clock first, then now and the next hours as bars whose height and colour follow the temperature.
 - **Departure board:** the clock, then now and the next hours as the rows of a timetable.
-- **Weather station:** the current weather, the clock, the next hours in columns and a line of dots between sunrise and sunset.
+- **Weather station:** the current weather, the clock, the next hours in columns and the bottom row.
 
 With the Aura scheme the sky in Classic and Sun path takes one colour for the weather and the hour, with stars, rain or snow. The date row shows the city the weather is for, from your settings or from the Weather app; with phone location it shows the month instead.
 
